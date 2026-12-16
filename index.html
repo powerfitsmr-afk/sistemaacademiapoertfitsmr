@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teste de reconhecimento facial</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 12px; background: #111; color: #eee; }
+  h1 { font-size: 20px; margin: 4px 0 8px; }
+  #wrap { position: relative; display: inline-block; max-width: 100%; }
+  video { max-width: 100%; max-height: 52vh; transform: scaleX(-1); background: #000; border-radius: 8px; }
+  canvas#ov { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform: scaleX(-1); pointer-events: none; }
+  button { font-size: 17px; padding: 12px 16px; margin: 4px 4px 4px 0; border-radius: 8px; border: 0; background: #2d6cdf; color: #fff; }
+  button:disabled { background: #444; color: #999; }
+  button.sec { background: #555; }
+  #st { font-weight: 600; margin: 6px 0; min-height: 24px; color: #7fe08a; }
+  table { border-collapse: collapse; margin-top: 8px; font-size: 16px; width: 100%; max-width: 560px; }
+  td { padding: 6px 8px; border-bottom: 1px solid #333; }
+  td:last-child { text-align: right; font-weight: 600; }
+  #res { white-space: pre-wrap; background: #1d1d1d; padding: 10px; border-radius: 8px; margin-top: 10px; max-width: 560px; }
+</style>
+</head>
+<body>
+<h1>Teste de reconhecimento facial</h1>
+<div id="st">Carregando…</div>
+<div>
+  <button id="bIniciar" disabled>1. Ligar a câmera</button>
+  <button id="bEu" class="sec" disabled>2. Gravar meu rosto</button>
+  <button id="bOutro" class="sec" disabled>3. Gravar outra pessoa</button>
+  <button id="bRes" class="sec" disabled>4. Resumo do teste</button>
+</div>
+<div id="wrap"><video id="v" autoplay muted playsinline></video><canvas id="ov"></canvas></div>
+<table>
+  <tr><td>Resolução da câmera</td><td id="mRes">-</td></tr>
+  <tr><td>Rosto detectado</td><td id="mDet">-</td></tr>
+  <tr><td>Tamanho do rosto na imagem</td><td id="mTam">-</td></tr>
+  <tr><td>Tempo por reconhecimento</td><td id="mMs">-</td></tr>
+  <tr><td>Luz (0 escuro a 255 claro)</td><td id="mLuz">-</td></tr>
+  <tr><td>Parecido com o meu rosto</td><td id="mEu">-</td></tr>
+  <tr><td>Parecido com a outra pessoa</td><td id="mOutro">-</td></tr>
+</table>
+<div id="res"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/human/dist/human.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const st = t => { $('st').textContent = t; };
+let human, rodando = false;
+let embEu = null, embOutro = null, ultimo = null;
+const amostras = { ms: [], tam: [], luz: [], det: 0, total: 0 };
+
+function sim(a, b) {
+  if (!a || !b) return null;
+  const f = (human.match && human.match.similarity) ? human.match.similarity.bind(human.match) : human.similarity.bind(human);
+  return f(a, b);
+}
+const mediana = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
+
+async function carregar() {
+  try {
+    if (typeof Human === 'undefined') throw new Error('biblioteca nao carregou (sem internet?)');
+    human = new Human.Human({
+      modelBasePath: 'https://cdn.jsdelivr.net/npm/@vladmandic/human/models/',
+      backend: 'webgl',
+      cacheSensitivity: 0,
+      face: { enabled: true, detector: { rotation: false, maxDetected: 1 }, mesh: { enabled: false }, iris: { enabled: false },
+              description: { enabled: true }, emotion: { enabled: false }, antispoof: { enabled: false }, liveness: { enabled: false } },
+      body: { enabled: false }, hand: { enabled: false }, object: { enabled: false }, gesture: { enabled: false },
+      filter: { enabled: true, equalization: false }
+    });
+    await human.load();
+    await human.warmup();
+    st('Pronto. Toque em "Ligar a câmera". (motor: ' + human.tf.getBackend() + ')');
+    $('bIniciar').disabled = false;
+  } catch (e) { st('Erro ao carregar: ' + e.message); }
+}
+
+async function ligar() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    const v = $('v'); v.srcObject = stream; await v.play();
+    $('mRes').textContent = v.videoWidth + ' x ' + v.videoHeight;
+    $('bIniciar').disabled = true; $('bEu').disabled = false; $('bOutro').disabled = false; $('bRes').disabled = false;
+    st('Câmera ligada. Fique a cerca de 50 a 80 cm, olhando para o tablet.');
+    rodando = true; laco(); luz();
+  } catch (e) { st('Não abriu a câmera: ' + e.message + '. Permita a câmera no navegador.'); }
+}
+
+async function laco() {
+  const v = $('v'), ov = $('ov'), ctx = ov.getContext('2d');
+  while (rodando) {
+    const t0 = performance.now();
+    const r = await human.detect(v);
+    const ms = performance.now() - t0;
+    ov.width = v.videoWidth; ov.height = v.videoHeight; ctx.clearRect(0, 0, ov.width, ov.height);
+    amostras.total++;
+    const f = r.face && r.face[0];
+    if (f) {
+      amostras.det++; ultimo = f.embedding || null;
+      const [x, y, w, h] = f.box;
+      ctx.strokeStyle = '#7fe08a'; ctx.lineWidth = 4; ctx.strokeRect(x, y, w, h);
+      const tam = Math.round(100 * w / v.videoWidth);
+      amostras.ms.push(ms); amostras.tam.push(tam);
+      if (amostras.ms.length > 300) { amostras.ms.shift(); amostras.tam.shift(); }
+      $('mDet').textContent = 'sim (' + Math.round((f.score || 0) * 100) + '%)';
+      $('mTam').textContent = tam + '% da largura';
+      $('mMs').textContent = Math.round(ms) + ' ms';
+      const se = sim(embEu, ultimo), so = sim(embOutro, ultimo);
+      $('mEu').textContent = se == null ? '-' : Math.round(se * 100) + '%';
+      $('mOutro').textContent = so == null ? '-' : Math.round(so * 100) + '%';
+    } else {
+      ultimo = null; $('mDet').textContent = 'não';
+    }
+    await new Promise(r => setTimeout(r, 30));
+  }
+}
+
+function luz() {
+  const c = document.createElement('canvas'); c.width = 32; c.height = 18; const x = c.getContext('2d', { willReadFrequently: true });
+  setInterval(() => {
+    const v = $('v'); if (!v.videoWidth) return;
+    x.drawImage(v, 0, 0, 32, 18); const d = x.getImageData(0, 0, 32, 18).data; let s = 0;
+    for (let i = 0; i < d.length; i += 4) s += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    const m = Math.round(s / (d.length / 4)); amostras.luz.push(m); if (amostras.luz.length > 100) amostras.luz.shift();
+    $('mLuz').textContent = m;
+  }, 500);
+}
+
+function gravar(qual) {
+  if (!ultimo) { st('Nenhum rosto detectado agora. Chegue mais perto e tente de novo.'); return; }
+  if (qual === 'eu') embEu = Array.from(ultimo); else embOutro = Array.from(ultimo);
+  st('Rosto gravado (' + (qual === 'eu' ? 'o meu' : 'outra pessoa') + '). Agora olhe para o tablet e depois peça para a outra pessoa olhar.');
+}
+
+function resumo() {
+  const ms = mediana(amostras.ms), tam = mediana(amostras.tam), luzm = mediana(amostras.luz);
+  const taxa = amostras.total ? Math.round(100 * amostras.det / amostras.total) : 0;
+  const l = [];
+  l.push('Resolução: ' + $('mRes').textContent);
+  l.push('Rosto detectado em ' + taxa + '% dos quadros');
+  l.push('Tempo mediano por reconhecimento: ' + (ms ? Math.round(ms) + ' ms' : '-'));
+  l.push('Tamanho mediano do rosto: ' + (tam ? tam + '% da largura' : '-'));
+  l.push('Luz mediana: ' + (luzm ?? '-'));
+  l.push('Parecido com o meu rosto: ' + $('mEu').textContent + ' | com a outra pessoa: ' + $('mOutro').textContent);
+  l.push('Motor: ' + human.tf.getBackend() + ' | Aparelho: ' + navigator.userAgent.slice(0, 80));
+  l.push('');
+  l.push('Como ler: o ideal é tempo abaixo de 700 ms, detecção acima de 90%, luz entre 80 e 200, e "parecido comigo" bem mais alto que "parecido com a outra pessoa".');
+  $('res').textContent = l.join('\n');
+  st('Resumo pronto. Tire um print desta tela e mande na conversa.');
+}
+
+$('bIniciar').onclick = ligar;
+$('bEu').onclick = () => gravar('eu');
+$('bOutro').onclick = () => gravar('outro');
+$('bRes').onclick = resumo;
+window.addEventListener('load', carregar);
+</script>
+</body>
+</html>
