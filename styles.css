@@ -147,3 +147,7 @@ dialog{background:var(--s1);color:var(--texto);border:1px solid var(--verde);bor
 dialog::backdrop{background:#000b}
 dialog h3{margin-top:0}
 .modal-botoes{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
+
+.busca-linha{display:flex;gap:10px;align-items:stretch}
+.busca-linha input{flex:1}
+.busca-linha .btn{white-space:nowrap;font-size:17px;padding:0 20px}

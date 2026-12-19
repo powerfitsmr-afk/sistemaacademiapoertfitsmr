@@ -4,6 +4,7 @@ O QUE TEM
 - Balcao: buscar cliente (nome, codigo ou CPF), escolher plano, forma de pagamento e receber.
 - Caixa: abrir com o troco, ver as entradas por forma, fechar com o dinheiro contado.
 - Despesas: lancar e marcar como paga (so o dono marca).
+- Cliente novo: botao "+ Novo" no Balcao (gera o codigo sozinho) e "Editar dados" no cliente.
 - Vender: venda de produtos no balcao (agua, energetico etc.), com calculo de troco.
 - Produtos: cadastro, estoque, entrada de mercadoria e contagem (cadastro e contagem so o dono).
 - Painel (so dono): entrou, saiu, lucro, despesas por categoria, clientes em dia e vencidos,
@@ -24,6 +25,8 @@ PASSO A PASSO
 
 1c) Rode o academia_schema_v5_inicio_relatorios.sql (relatorios de entradas contam a partir de 22/12/2026;
     para mudar a data: update public.config set valor = '2026-12-22' where chave = 'inicio_relatorios';)
+
+1d) Rode o academia_schema_v6_clientes.sql (cadastro de cliente novo e edicao de dados).
 
 2) Criar os usuarios: Supabase > Authentication > Users > Add user > Create new user
    (e-mail + senha, marque "Auto Confirm User"). Crie um para cada dono e um para a recepcao.

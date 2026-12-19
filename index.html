@@ -51,8 +51,9 @@
       </div>
       <div class="grade-balcao">
         <div class="col">
-          <div class="busca">
+          <div class="busca busca-linha">
             <input id="busca" type="search" placeholder="Buscar cliente por nome, código ou CPF" autocomplete="off" autofocus>
+            <button id="btn-novo-cliente" class="btn primario" title="Cadastrar cliente novo">+ Novo</button>
           </div>
           <ul id="resultados" class="lista"></ul>
           <p id="busca-vazio" class="muted centro" hidden>Nenhum cliente encontrado.</p>
@@ -68,7 +69,7 @@
                 <h2 id="c-nome"></h2>
                 <p class="muted">Código <b id="c-codigo"></b> · <span id="c-cpf"></span></p>
               </div>
-              <span id="c-situacao" class="selo"></span>
+              <span class="acoes" style="align-items:center"><span id="c-situacao" class="selo"></span><button id="btn-editar-cliente" class="btn mini" type="button">Editar dados</button></span>
             </div>
             <div class="info-linha">
               <div><small>Vencimento</small><strong id="c-venc"></strong></div>

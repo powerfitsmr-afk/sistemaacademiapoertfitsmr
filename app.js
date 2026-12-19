@@ -125,6 +125,10 @@
     $("btn-despesa").addEventListener("click", salvarDespesa);
     $("d-apagar").addEventListener("click", pagarDespesa);
 
+    // clientes
+    $("btn-novo-cliente").addEventListener("click", novoCliente);
+    $("btn-editar-cliente").addEventListener("click", editarCliente);
+
     // vender
     $("v-busca").addEventListener("input", desenharGrade);
     $("v-grade").addEventListener("click", (e) => { const b = e.target.closest("button[data-prod]"); if (b) addCarrinho(Number(b.dataset.prod)); });
@@ -414,6 +418,7 @@
       const fechar = (r) => { if (fim) return; fim = true; form.onsubmit = null; $("modal-cancelar").onclick = null; dlg.onclose = null; dlg.close(); resolve(r); };
       form.onsubmit = (ev) => {
         ev.preventDefault();
+        $("modal-erro").hidden = true;
         const out = {};
         for (const c of campos) {
           const raw = $("m-" + c.id).value;
@@ -537,6 +542,69 @@
     const { error } = await sb.rpc("cancelar_venda", { p_venda: Number(b.dataset.cancelar) });
     if (error) { toast(msgErro(error), true); return; }
     toast("Venda cancelada"); carregarTelaCaixa();
+  }
+
+  // ---------- cadastro de cliente ----------
+  const ORIGENS = ["Indicação de amigo", "Instagram", "Facebook", "Google", "Passou na frente", "Panfleto", "Convênio ou empresa", "Outro"];
+  function cpfValido(txt) {
+    const c = String(txt).replace(/\D/g, "");
+    if (c.length !== 11 || /^(\d)\1+$/.test(c)) return false;
+    let s = 0; for (let i = 0; i < 9; i++) s += Number(c[i]) * (10 - i);
+    let d = ((s * 10) % 11) % 10; if (d !== Number(c[9])) return false;
+    s = 0; for (let i = 0; i < 10; i++) s += Number(c[i]) * (11 - i);
+    d = ((s * 10) % 11) % 10; return d === Number(c[10]);
+  }
+  function lerNasc(txt) {
+    const t = String(txt).replace(/\D/g, "");
+    if (!t) return null;
+    if (t.length !== 8) return NaN;
+    const d = +t.slice(0, 2), m = +t.slice(2, 4), a = +t.slice(4);
+    const dt = new Date(Date.UTC(a, m - 1, d));
+    if (dt.getUTCFullYear() !== a || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d || a < 1920 || dt > new Date()) return NaN;
+    return `${a}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  }
+  const paraNasc = (iso) => (iso ? iso.split("-").reverse().join("/") : "");
+  const camposCliente = (c) => [
+    { id: "nome", label: "Nome completo", tipo: "texto", obrigatorio: true, valor: c ? c.nome : "" },
+    { id: "cpf", label: "CPF (opcional)", tipo: "texto", valor: c && c.cpf ? c.cpf : "", dica: "000.000.000-00" },
+    { id: "celular", label: "Celular com DDD (opcional)", tipo: "texto", valor: c && c.celular ? c.celular : "", dica: "(98) 99999-9999" },
+    { id: "nasc", label: "Data de nascimento (opcional)", tipo: "texto", valor: c ? paraNasc(c.data_nascimento) : "", dica: "dd/mm/aaaa" },
+    { id: "origem", label: "Como conheceu a academia?", tipo: "select", opcoes: [["", "Não informado"], ...ORIGENS.map((o) => [o, o])], valor: c && c.origem ? c.origem : "" },
+  ];
+  function validarCliente(x) {
+    if (x.nome.length < 3) return "Digite o nome completo.";
+    if (x.cpf && !cpfValido(x.cpf)) return "CPF inválido. Confira os números.";
+    const cel = x.celular.replace(/\D/g, ""); if (cel && (cel.length < 10 || cel.length > 11)) return "Celular inválido. Digite com DDD.";
+    if (Number.isNaN(lerNasc(x.nasc))) return "Data de nascimento inválida. Use dd/mm/aaaa.";
+    return "";
+  }
+  async function novoCliente() {
+    const v = await pedir("Novo cliente", camposCliente(null), "Cadastrar", validarCliente);
+    if (!v) return;
+    // evita duplicar: procura o mesmo CPF ou o mesmo nome
+    const cpf = v.cpf.replace(/\D/g, "");
+    const nomeBusca = v.nome.replace(/[%_,()]/g, " ");
+    let q = sb.from("v_clientes_situacao").select("id,nome,codigo_acesso").limit(3);
+    q = cpf ? q.or(`cpf.eq.${cpf},nome.ilike.${nomeBusca}`) : q.ilike("nome", nomeBusca);
+    const dup = await q;
+    if (dup.data && dup.data.length && !confirm(`Já existe cliente parecido: ${dup.data.map((d) => d.nome + " (código " + d.codigo_acesso + ")").join("; ")}.\n\nCadastrar um novo mesmo assim?`)) return;
+    const { data, error } = await sb.rpc("criar_cliente", { p_nome: v.nome, p_cpf: cpf || null, p_celular: v.celular || null, p_nascimento: lerNasc(v.nasc), p_origem: v.origem || null });
+    if (error) { toast(msgErro(error), true); return; }
+    toast(`Cliente cadastrado. Código ${data.codigo_acesso}`);
+    $("busca").value = v.nome; buscar();
+    await abrirCliente(data.id, { id: data.id, nome: v.nome.toUpperCase(), cpf: cpf || null, codigo_acesso: data.codigo_acesso, vencimento: null, situacao: "sem_matricula" });
+  }
+  async function editarCliente() {
+    if (!cliente) return;
+    const { data: c, error } = await sb.from("clientes").select("id,nome,cpf,celular,data_nascimento,origem").eq("id", cliente.id).single();
+    if (error) { toast(msgErro(error), true); return; }
+    const v = await pedir("Editar dados do cliente", camposCliente(c), "Salvar", validarCliente);
+    if (!v) return;
+    const { error: e2 } = await sb.rpc("atualizar_cliente", { p_id: cliente.id, p_nome: v.nome, p_cpf: v.cpf.replace(/\D/g, "") || null, p_celular: v.celular || null, p_nascimento: lerNasc(v.nasc), p_origem: v.origem || null });
+    if (e2) { toast(msgErro(e2), true); return; }
+    toast("Dados atualizados");
+    const { data: novo } = await sb.from("v_clientes_situacao").select("id,nome,cpf,codigo_acesso,vencimento,situacao").eq("id", cliente.id).single();
+    await abrirCliente(cliente.id, novo || cliente); buscar();
   }
 
   // ---------- painel dos donos ----------
