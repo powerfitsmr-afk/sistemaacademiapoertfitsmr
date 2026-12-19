@@ -6,7 +6,7 @@ REM  Edite so as 3 linhas abaixo (ENDERECO, POSICAO_X, ESPERA) e salve.
 REM =====================================================================
 
 REM 1) Endereco do seu app na Vercel + /quiosque.html  (sem espacos)
-set ENDERECO=https://COLE-AQUI-O-ENDERECO-DA-VERCEL.vercel.app/quiosque.html
+set ENDERECO=https://sistemaacademiapoertfitsmr.vercel.app/quiosque.html
 
 REM 2) Onde comeca o monitor 2. Se o monitor 1 tem 1920 de largura e o
 REM    monitor 2 fica a DIREITA dele, deixe 1920. Se fica a ESQUERDA, use -1920.
