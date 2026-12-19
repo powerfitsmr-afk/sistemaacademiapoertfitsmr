@@ -553,7 +553,7 @@
   async function carregarPainel() {
     const mes = $("p-mes").value;
     const h = hoje();
-    const [flu, cat, emdia, v30, v90, ap, vm, baixo] = await Promise.all([
+    const [flu, cat, emdia, v30, v90, ap, vm, baixo, cfgIni] = await Promise.all([
       sb.from("v_fluxo_mensal").select("mes,receita,despesa,lucro").order("mes", { ascending: false }).limit(12),
       sb.from("v_despesas_categoria_mes").select("categoria,total").eq("mes", mes).order("total", { ascending: false }),
       sb.from("v_clientes_situacao").select("id", { count: "exact", head: true }).eq("ativo", true).eq("situacao", "em_dia"),
@@ -562,7 +562,12 @@
       sb.from("v_despesas_a_pagar").select("valor"),
       sb.from("v_vendas_mensal").select("receita,lucro_bruto").eq("mes", mes).maybeSingle(),
       sb.from("v_estoque_baixo").select("id", { count: "exact", head: true }),
+      sb.from("config").select("valor").eq("chave", "inicio_relatorios").maybeSingle(),
     ]);
+    const ini = cfgIni.data && cfgIni.data.valor;
+    $("p-nota").textContent = ini
+      ? `As entradas (mensalidades e vendas) contam a partir de ${fmtData(ini)}. As despesas contam quando são lançadas e pagas aqui. O mês de início fica parcial.`
+      : "As despesas contam quando são lançadas e pagas aqui.";
     if (flu.error) { toast("Rode o arquivo v3 do banco: " + msgErro(flu.error), true); return; }
     const linhas = flu.data || [];
     const atual = linhas.find((l) => l.mes === mes) || { receita: 0, despesa: 0, lucro: 0 };

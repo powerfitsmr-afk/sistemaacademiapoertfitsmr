@@ -22,6 +22,9 @@ PASSO A PASSO
     alter default privileges in schema public grant select, insert, update, delete on tables to authenticated;
     alter default privileges in schema public grant usage, select on sequences to authenticated;
 
+1c) Rode o academia_schema_v5_inicio_relatorios.sql (relatorios de entradas contam a partir de 22/12/2026;
+    para mudar a data: update public.config set valor = '2026-12-22' where chave = 'inicio_relatorios';)
+
 2) Criar os usuarios: Supabase > Authentication > Users > Add user > Create new user
    (e-mail + senha, marque "Auto Confirm User"). Crie um para cada dono e um para a recepcao.
    Depois, no SQL Editor, de a cada um o seu papel (troque os e-mails):
