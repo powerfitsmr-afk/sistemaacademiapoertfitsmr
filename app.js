@@ -1,0 +1,432 @@
+/* Power Fitness - app da recepcao e dos donos */
+(function () {
+  "use strict";
+
+  const cfg = window.CONFIG || {};
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const R = (v) => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const FORMAS = { dinheiro: "Dinheiro", pix: "Pix", debito: "Débito", credito: "Crédito", boleto: "Boleto", transferencia: "Transferência" };
+
+  // ---------- datas (sempre no fuso de Sao Paulo) ----------
+  const hoje = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  const fmtData = (s) => { if (!s) return "—"; const [a, m, d] = String(s).slice(0, 10).split("-"); return `${d}/${m}/${a}`; };
+  const fmtHora = (s) => new Date(s).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+  const fmtDataHora = (s) => new Date(s).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" });
+  function somaDias(str, n) { const [a, m, d] = str.split("-").map(Number); const x = new Date(Date.UTC(a, m - 1, d + n)); return x.toISOString().slice(0, 10); }
+  const maxData = (a, b) => (!a ? b : !b ? a : a > b ? a : b);
+  const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  const nomeMes = (s) => { const [a, m] = s.split("-"); return `${MESES[Number(m) - 1]}/${a.slice(2)}`; };
+  const nomeMesLongo = (s) => { const [a, m] = s.split("-"); return `${["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"][Number(m) - 1]} de ${a}`; };
+
+  // ---------- numeros digitados ("1.234,50" ou "50") ----------
+  function lerValor(txt) {
+    if (txt == null) return NaN;
+    let t = String(txt).trim().replace(/[R$\s]/g, "");
+    if (!t) return NaN;
+    if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
+    const n = Number(t);
+    return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
+  }
+  const paraCampo = (n) => Number(n).toFixed(2).replace(".", ",");
+
+  // ---------- estado ----------
+  let sb = null;
+  let papel = null;
+  let caixa = null;          // caixa aberto (ou null)
+  let planos = [];
+  let categorias = [];
+  let cliente = null;        // cliente selecionado no balcao
+  let formaPag = null;
+  let formaDesp = "dinheiro";
+  let timerBusca = null;
+  let seqBusca = 0;
+
+  function toast(msg, erro) {
+    const t = $("toast");
+    t.textContent = msg; t.className = "toast" + (erro ? " erro" : ""); t.hidden = false;
+    clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), erro ? 6000 : 3200);
+  }
+  function mostrarMsg(id, texto, erro) { const e = $(id); e.textContent = texto; e.className = "msg" + (erro ? " erro" : ""); e.hidden = !texto; }
+  function msgErro(err) {
+    const m = (err && (err.message || err.error_description)) || String(err);
+    if (/Abra o caixa/i.test(m)) return "Abra o caixa antes de receber pagamentos.";
+    if (/Sem permissao/i.test(m)) return "Seu usuário não tem permissão para isso.";
+    if (/row-level security|permission denied/i.test(m)) return "Sem permissão para esta ação.";
+    if (/Failed to fetch|NetworkError/i.test(m)) return "Sem conexão com a internet. Tente de novo.";
+    return m;
+  }
+
+  // ---------- inicio ----------
+  async function iniciar() {
+    if (!window.supabase || !cfg.SUPABASE_URL || /COLE_AQUI/.test(cfg.SUPABASE_URL) || /COLE_AQUI/.test(cfg.SUPABASE_ANON_KEY || "")) {
+      $("tela-login").hidden = false;
+      const e = $("login-erro");
+      e.textContent = "Falta configurar o arquivo config.js com a URL e a chave pública do Supabase.";
+      e.hidden = false; e.className = "erro";
+      return;
+    }
+    sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+    ligarEventos();
+    const { data } = await sb.auth.getSession();
+    if (data && data.session) await entrar(data.session.user); else $("tela-login").hidden = false;
+    sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") location.reload(); });
+  }
+
+  async function entrar(user) {
+    const { data: p, error } = await sb.rpc("papel_atual");
+    if (error || !p || p === "dispositivo") {
+      await sb.auth.signOut();
+      const e = $("login-erro");
+      e.textContent = error ? msgErro(error) : "Este usuário ainda não tem perfil no sistema. Peça ao administrador.";
+      e.hidden = false; e.className = "erro";
+      $("tela-login").hidden = false;
+      return;
+    }
+    papel = p;
+    $("tela-login").hidden = true; $("app").hidden = false;
+    $("quem").textContent = (user.email || "") + (papel === "admin" ? " · dono" : " · recepção");
+    document.querySelectorAll("[data-admin]").forEach((b) => (b.hidden = papel !== "admin"));
+    await Promise.all([carregarPlanos(), carregarCategorias(), carregarCaixa()]);
+    irPara("balcao");
+  }
+
+  function ligarEventos() {
+    $("form-login").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      $("login-erro").hidden = true;
+      const { data, error } = await sb.auth.signInWithPassword({ email: $("login-email").value.trim(), password: $("login-senha").value });
+      if (error) { const el = $("login-erro"); el.textContent = /Invalid login/i.test(error.message) ? "E-mail ou senha incorretos." : msgErro(error); el.hidden = false; el.className = "erro"; return; }
+      await entrar(data.user);
+    });
+    $("btn-sair").addEventListener("click", () => sb.auth.signOut());
+    $("abas").addEventListener("click", (e) => { const b = e.target.closest("button[data-aba]"); if (b) irPara(b.dataset.aba); });
+    document.addEventListener("click", (e) => { const a = e.target.closest("[data-ir]"); if (a) { e.preventDefault(); irPara(a.dataset.ir); } });
+
+    // balcao
+    $("busca").addEventListener("input", () => { clearTimeout(timerBusca); timerBusca = setTimeout(buscar, 250); });
+    $("formas").addEventListener("click", (e) => { const b = e.target.closest("button[data-forma]"); if (!b) return; formaPag = b.dataset.forma; marcarFormas("formas", formaPag); atualizarBotaoReceber(); });
+    $("c-plano-sel").addEventListener("change", () => { const p = planos.find((x) => String(x.id) === $("c-plano-sel").value); if (p) $("c-valor").value = paraCampo(p.valor); atualizarPrevia(); });
+    $("c-valor").addEventListener("input", atualizarBotaoReceber);
+    $("btn-receber").addEventListener("click", receber);
+
+    // caixa
+    $("btn-abrir").addEventListener("click", abrirCaixa);
+    $("f-contado").addEventListener("input", atualizarFechamento);
+    $("f-deixar").addEventListener("input", atualizarFechamento);
+    $("btn-fechar").addEventListener("click", fecharCaixa);
+
+    // despesas
+    $("d-formas").addEventListener("click", (e) => { const b = e.target.closest("button[data-forma]"); if (!b) return; formaDesp = b.dataset.forma; marcarFormas("d-formas", formaDesp); });
+    $("d-pago").addEventListener("change", () => { $("d-forma-box").hidden = !$("d-pago").checked; });
+    $("btn-despesa").addEventListener("click", salvarDespesa);
+    $("d-apagar").addEventListener("click", pagarDespesa);
+
+    // painel
+    $("p-mes").addEventListener("change", carregarPainel);
+  }
+
+  function marcarFormas(boxId, forma) { $(boxId).querySelectorAll("button").forEach((b) => b.classList.toggle("sel", b.dataset.forma === forma)); }
+
+  function irPara(aba) {
+    document.querySelectorAll(".aba").forEach((s) => (s.hidden = s.id !== "aba-" + aba));
+    document.querySelectorAll("#abas button").forEach((b) => b.classList.toggle("ativa", b.dataset.aba === aba));
+    if (aba === "balcao") { atualizarAvisoCaixa(); $("busca").focus(); }
+    if (aba === "caixa") carregarTelaCaixa();
+    if (aba === "despesas") carregarDespesas();
+    if (aba === "painel") iniciarPainel();
+  }
+
+  // ---------- dados base ----------
+  async function carregarPlanos() {
+    const { data, error } = await sb.from("planos").select("id,nome,valor,duracao_dias").eq("ativo", true).order("nome");
+    if (error) { toast(msgErro(error), true); return; }
+    planos = data || [];
+  }
+  async function carregarCategorias() {
+    const { data, error } = await sb.from("categorias_despesa").select("id,nome").eq("ativo", true).order("nome");
+    if (error) { toast("Rode o arquivo v3 do banco: " + msgErro(error), true); return; }
+    categorias = data || [];
+    $("d-cat").innerHTML = categorias.map((c) => `<option value="${c.id}">${esc(c.nome)}</option>`).join("");
+  }
+  async function carregarCaixa() {
+    const { data, error } = await sb.from("caixas").select("*").eq("status", "aberto").maybeSingle();
+    if (error) { toast("Rode o arquivo v3 do banco: " + msgErro(error), true); caixa = null; }
+    else caixa = data || null;
+    const p = $("pill-caixa");
+    p.textContent = caixa ? "Caixa aberto" : "Caixa fechado";
+    p.className = "pill " + (caixa ? "aberto" : "fechado");
+    atualizarAvisoCaixa();
+  }
+  function atualizarAvisoCaixa() { $("aviso-caixa").hidden = !!caixa; atualizarBotaoReceber(); }
+
+  // ---------- balcao ----------
+  async function buscar() {
+    const q = $("busca").value.trim().replace(/[%_,()]/g, " ").trim();
+    const ul = $("resultados");
+    const minha = ++seqBusca;
+    if (q.length < 2) { ul.innerHTML = ""; $("busca-vazio").hidden = true; return; }
+    let req = sb.from("v_clientes_situacao").select("id,nome,cpf,codigo_acesso,vencimento,situacao").eq("ativo", true).order("nome").limit(15);
+    if (/^\d+$/.test(q)) {
+      const pad = q.padStart(6, "0");
+      req = req.or(`codigo_acesso.eq.${q},codigo_acesso.eq.${pad},cpf.eq.${q}`);
+    } else {
+      req = req.ilike("nome", `%${q}%`);
+    }
+    const { data, error } = await req;
+    if (minha !== seqBusca) return;
+    if (error) { toast(msgErro(error), true); return; }
+    $("busca-vazio").hidden = (data || []).length > 0;
+    ul.innerHTML = (data || []).map((c) => `
+      <li data-id="${c.id}" class="${cliente && cliente.id === c.id ? "sel" : ""}">
+        <div><div class="nome">${esc(c.nome)}</div><div class="sub">Código ${esc(c.codigo_acesso || "—")} · vence ${fmtData(c.vencimento)}</div></div>
+        <span class="selo ${esc(c.situacao)}">${rotuloSituacao(c.situacao)}</span>
+      </li>`).join("");
+    ul.querySelectorAll("li").forEach((li) => li.addEventListener("click", () => abrirCliente(Number(li.dataset.id), data.find((x) => x.id === Number(li.dataset.id)))));
+  }
+  const rotuloSituacao = (s) => (s === "em_dia" ? "Em dia" : s === "vencido" ? "Vencido" : "Sem plano");
+
+  async function abrirCliente(id, base) {
+    cliente = { ...base };
+    formaPag = null; marcarFormas("formas", null);
+    $("cliente-vazio").hidden = true; $("cliente").hidden = false;
+    $("c-nome").textContent = cliente.nome;
+    $("c-codigo").textContent = cliente.codigo_acesso || "—";
+    $("c-cpf").textContent = cliente.cpf ? "CPF cadastrado" : "Sem CPF";
+    const sel = $("c-situacao"); sel.textContent = rotuloSituacao(cliente.situacao); sel.className = "selo " + cliente.situacao;
+    let dias = "";
+    if (cliente.vencimento) {
+      const d = diffDias(cliente.vencimento, hoje());
+      dias = cliente.situacao === "vencido" ? ` (há ${d} dia${d === 1 ? "" : "s"})` : d === 0 ? " (hoje)" : ` (em ${-d} dia${d === -1 ? "" : "s"})`;
+    }
+    $("c-venc").textContent = fmtData(cliente.vencimento) + dias;
+    $("c-plano").textContent = "—";
+    $("c-plano-sel").innerHTML = '<option value="">Escolha o plano…</option>' + planos.map((p) => `<option value="${p.id}">${esc(p.nome)} — ${R(p.valor)}</option>`).join("");
+    $("c-valor").value = ""; $("c-previa").textContent = ""; mostrarMsg("c-msg", "");
+    $("c-hist").innerHTML = '<li class="muted">Carregando…</li>';
+    document.querySelectorAll("#resultados li").forEach((li) => li.classList.toggle("sel", Number(li.dataset.id) === id));
+    atualizarBotaoReceber();
+
+    const [mat, pag] = await Promise.all([
+      sb.from("matriculas").select("plano_id,valor,vencimento,planos(nome)").eq("cliente_id", id).order("vencimento", { ascending: false }).limit(1),
+      sb.from("pagamentos").select("valor,forma,pago_em").eq("cliente_id", id).order("pago_em", { ascending: false }).limit(5),
+    ]);
+    if (!cliente || cliente.id !== id) return; // trocou de cliente enquanto carregava
+    const ult = mat.data && mat.data[0];
+    if (ult) {
+      $("c-plano").textContent = (ult.planos && ult.planos.nome) || "—";
+      if (ult.plano_id && planos.some((p) => p.id === ult.plano_id)) {
+        $("c-plano-sel").value = String(ult.plano_id);
+        const p = planos.find((x) => x.id === ult.plano_id); $("c-valor").value = paraCampo(p.valor);
+        atualizarPrevia(); atualizarBotaoReceber();
+      }
+    }
+    const lista = pag.data || [];
+    $("c-hist").innerHTML = lista.length
+      ? lista.map((p) => `<li><span>${fmtDataHora(p.pago_em)} · ${esc(FORMAS[p.forma] || p.forma || "—")}</span><span class="dir">${R(p.valor)}</span></li>`).join("")
+      : '<li class="muted">Nenhum pagamento registrado.</li>';
+  }
+  function diffDias(a, b) { const [a1, a2, a3] = a.split("-").map(Number), [b1, b2, b3] = b.split("-").map(Number); return Math.round((Date.UTC(b1, b2 - 1, b3) - Date.UTC(a1, a2 - 1, a3)) / 86400000); }
+
+  function atualizarPrevia() {
+    const p = planos.find((x) => String(x.id) === $("c-plano-sel").value);
+    if (!p || !cliente) { $("c-previa").textContent = ""; return; }
+    const base = maxData(cliente.vencimento, hoje());
+    $("c-previa").textContent = `Novo vencimento: ${fmtData(somaDias(maxData(base, hoje()), p.duracao_dias))} (+${p.duracao_dias} dia${p.duracao_dias === 1 ? "" : "s"})`;
+  }
+  function atualizarBotaoReceber() {
+    const ok = !!(cliente && caixa && formaPag && $("c-plano-sel").value && lerValor($("c-valor").value) >= 0 && !Number.isNaN(lerValor($("c-valor").value)));
+    $("btn-receber").disabled = !ok;
+    atualizarPrevia();
+  }
+
+  async function receber() {
+    const btn = $("btn-receber");
+    const valor = lerValor($("c-valor").value);
+    const plano = Number($("c-plano-sel").value);
+    if (!cliente || !plano || Number.isNaN(valor)) return;
+    btn.disabled = true; btn.textContent = "Registrando…";
+    const { data, error } = await sb.rpc("registrar_pagamento", { p_cliente: cliente.id, p_plano: plano, p_forma: formaPag, p_valor: valor });
+    btn.textContent = "Receber pagamento";
+    if (error) { mostrarMsg("c-msg", msgErro(error), true); atualizarBotaoReceber(); return; }
+    toast(`Pago! Novo vencimento: ${fmtData(data)}`);
+    const id = cliente.id;
+    const { data: novo } = await sb.from("v_clientes_situacao").select("id,nome,cpf,codigo_acesso,vencimento,situacao").eq("id", id).single();
+    await abrirCliente(id, novo || cliente);
+    mostrarMsg("c-msg", `Pagamento de ${R(valor)} registrado. Vencimento até ${fmtData(data)}.`);
+    buscar();
+  }
+
+  // ---------- caixa ----------
+  async function abrirCaixa() {
+    const troco = lerValor($("troco-inicial").value);
+    if (Number.isNaN(troco) || troco < 0) { mostrarMsg("abrir-msg", "Digite o valor do troco que está na gaveta (pode ser 0).", true); return; }
+    const { error } = await sb.rpc("abrir_caixa", { p_troco: troco });
+    if (error) { mostrarMsg("abrir-msg", msgErro(error), true); return; }
+    toast("Caixa aberto");
+    await carregarCaixa(); carregarTelaCaixa();
+  }
+
+  let totaisCaixa = { din: 0, saidas: 0, esperado: 0 };
+  async function carregarTelaCaixa() {
+    await carregarCaixa();
+    $("caixa-fechado").hidden = !!caixa; $("caixa-aberto").hidden = !caixa;
+    mostrarMsg("abrir-msg", ""); mostrarMsg("fechar-msg", "");
+    if (!caixa) {
+      const { data } = await sb.from("caixas").select("data,retirada,troco_final,diferenca").eq("status", "fechado").order("fechado_em", { ascending: false }).limit(1);
+      const u = data && data[0];
+      $("ultimo-fechamento").innerHTML = u ? `<p>Último fechamento (${fmtData(u.data)}): retirada ${R(u.retirada)} · ficou de troco ${R(u.troco_final)}.</p>` : "";
+      if (u && !$("troco-inicial").value) $("troco-inicial").value = paraCampo(u.troco_final || 0);
+      return;
+    }
+    const [pag, desp] = await Promise.all([
+      sb.from("pagamentos").select("valor,forma,pago_em,clientes(nome)").eq("caixa_id", caixa.id).order("pago_em", { ascending: false }),
+      sb.from("despesas").select("valor,forma,descricao,criado_em,categoria_id,categorias_despesa(nome)").eq("caixa_id", caixa.id).order("criado_em", { ascending: false }),
+    ]);
+    const pagamentos = pag.data || [], despesas = desp.data || [];
+    const porForma = {}; let total = 0;
+    pagamentos.forEach((p) => { porForma[p.forma] = (porForma[p.forma] || 0) + Number(p.valor); total += Number(p.valor); });
+    const din = porForma.dinheiro || 0;
+    const saidas = despesas.filter((d) => d.forma === "dinheiro").reduce((s, d) => s + Number(d.valor), 0);
+    const esperado = Number(caixa.troco_inicial) + din - saidas;
+    totaisCaixa = { din, saidas, esperado };
+    $("k-total").textContent = R(total);
+    $("k-digital").textContent = R(total - din);
+    $("k-esperado").textContent = R(esperado);
+    $("entradas-forma").innerHTML = ["dinheiro", "pix", "debito", "credito"].map((f) => `<li><span>${FORMAS[f]}</span><b>${R(porForma[f] || 0)}</b></li>`).join("");
+    $("f-troco0").textContent = R(caixa.troco_inicial); $("f-din").textContent = R(din); $("f-saidas").textContent = R(saidas); $("f-esperado").textContent = R(esperado);
+    const mov = [
+      ...pagamentos.map((p) => ({ t: p.pago_em, txt: `${esc((p.clientes && p.clientes.nome) || "Cliente")} · ${esc(FORMAS[p.forma] || p.forma)}`, v: Number(p.valor), sinal: "+" })),
+      ...despesas.map((d) => ({ t: d.criado_em, txt: `Despesa: ${esc((d.categorias_despesa && d.categorias_despesa.nome) || "")}${d.descricao ? " — " + esc(d.descricao) : ""}`, v: Number(d.valor), sinal: "−" })),
+    ].sort((a, b) => (a.t < b.t ? 1 : -1));
+    $("movimentos").innerHTML = mov.length ? mov.map((m) => `<li><span>${m.t ? fmtHora(m.t) : "—"} · ${m.txt}</span><span class="dir">${m.sinal} ${R(m.v)}</span></li>`).join("") : '<li class="muted">Nenhum movimento ainda.</li>';
+    if (!$("f-deixar").value) $("f-deixar").value = paraCampo(caixa.troco_inicial);
+    atualizarFechamento();
+  }
+  function atualizarFechamento() {
+    const contado = lerValor($("f-contado").value), deixar = lerValor($("f-deixar").value);
+    const okC = !Number.isNaN(contado), okD = !Number.isNaN(deixar);
+    $("f-dif").textContent = okC ? ((contado - totaisCaixa.esperado) >= 0 ? "+ " : "− ") + R(Math.abs(contado - totaisCaixa.esperado)) : "—";
+    $("f-dif").style.color = okC && Math.abs(contado - totaisCaixa.esperado) >= 0.005 ? "#FF9A9A" : "";
+    $("f-retirada").textContent = okC && okD ? R(contado - deixar) : "—";
+  }
+  async function fecharCaixa() {
+    const contado = lerValor($("f-contado").value), deixar = lerValor($("f-deixar").value);
+    if (Number.isNaN(contado) || contado < 0) { mostrarMsg("fechar-msg", "Digite o dinheiro contado na gaveta.", true); return; }
+    if (Number.isNaN(deixar) || deixar < 0) { mostrarMsg("fechar-msg", "Digite o troco que fica na gaveta (pode ser 0).", true); return; }
+    if (deixar > contado) { mostrarMsg("fechar-msg", "O troco que fica não pode ser maior que o dinheiro contado.", true); return; }
+    const dif = contado - totaisCaixa.esperado;
+    if (Math.abs(dif) >= 0.005 && !confirm(`Há uma diferença de ${R(dif)} entre o contado e o esperado. Fechar mesmo assim?`)) return;
+    $("btn-fechar").disabled = true;
+    const { data, error } = await sb.rpc("fechar_caixa", { p_caixa: caixa.id, p_contado: contado, p_deixar: deixar });
+    $("btn-fechar").disabled = false;
+    if (error) { mostrarMsg("fechar-msg", msgErro(error), true); return; }
+    toast(`Caixa fechado. Retirada: ${R(data.retirada)}`);
+    $("f-contado").value = ""; $("f-deixar").value = ""; $("troco-inicial").value = paraCampo(data.troco_final);
+    await carregarCaixa(); carregarTelaCaixa();
+  }
+
+  // ---------- despesas ----------
+  async function carregarDespesas() {
+    await carregarCaixa();
+    if (!$("d-venc").value) $("d-venc").value = hoje();
+    marcarFormas("d-formas", formaDesp);
+    const ini = hoje().slice(0, 7) + "-01";
+    const [ap, pg] = await Promise.all([
+      sb.from("despesas").select("id,valor,descricao,vencimento,categorias_despesa(nome)").is("pago_em", null).order("vencimento", { nullsFirst: false }),
+      sb.from("despesas").select("id,valor,descricao,pago_em,forma,categorias_despesa(nome)").gte("pago_em", ini).order("pago_em", { ascending: false }),
+    ]);
+    const h = hoje();
+    $("d-apagar").innerHTML = (ap.data || []).length
+      ? ap.data.map((d) => `<li><span>${esc(d.categorias_despesa ? d.categorias_despesa.nome : "")}${d.descricao ? " — " + esc(d.descricao) : ""}<br><small style="${d.vencimento && d.vencimento < h ? "color:#FF9A9A" : ""}">vence ${fmtData(d.vencimento)}</small></span>
+          <span class="dir">${R(d.valor)}${papel === "admin" ? ` <button class="btn primario pequeno" data-pagar="${d.id}" style="margin-left:8px">Paguei</button>` : ""}</span></li>`).join("")
+      : '<li class="muted">Nada a pagar.</li>';
+    $("d-pagas").innerHTML = (pg.data || []).length
+      ? pg.data.map((d) => `<li><span>${fmtData(d.pago_em)} · ${esc(d.categorias_despesa ? d.categorias_despesa.nome : "")}${d.descricao ? " — " + esc(d.descricao) : ""} · ${esc(FORMAS[d.forma] || "")}</span><span class="dir">${R(d.valor)}</span></li>`).join("")
+      : '<li class="muted">Nenhuma despesa paga neste mês.</li>';
+  }
+  async function salvarDespesa() {
+    const valor = lerValor($("d-valor").value);
+    if (Number.isNaN(valor) || valor <= 0) { mostrarMsg("d-msg", "Digite o valor da despesa.", true); return; }
+    const pago = $("d-pago").checked;
+    const linha = {
+      categoria_id: Number($("d-cat").value), descricao: $("d-desc").value.trim() || null, valor,
+      vencimento: $("d-venc").value || null, recorrente: $("d-rec").checked,
+      pago_em: pago ? hoje() : null, forma: pago ? formaDesp : null,
+    };
+    if (pago && formaDesp === "dinheiro") {
+      if (!caixa) { mostrarMsg("d-msg", "Para pagar com dinheiro da gaveta, abra o caixa primeiro.", true); return; }
+      linha.caixa_id = caixa.id;
+    }
+    const { data: u } = await sb.auth.getUser(); linha.criado_por = u && u.user ? u.user.id : null;
+    const { error } = await sb.from("despesas").insert(linha);
+    if (error) { mostrarMsg("d-msg", msgErro(error), true); return; }
+    toast("Despesa salva");
+    $("d-valor").value = ""; $("d-desc").value = ""; mostrarMsg("d-msg", "");
+    carregarDespesas();
+  }
+  async function pagarDespesa(e) {
+    const b = e.target.closest("button[data-pagar]"); if (!b) return;
+    const forma = prompt("Como foi paga? Digite: pix, transferencia, boleto, debito, credito ou dinheiro", "pix");
+    if (!forma) return;
+    const f = forma.trim().toLowerCase();
+    if (!FORMAS[f]) { toast("Forma inválida", true); return; }
+    const upd = { pago_em: hoje(), forma: f };
+    if (f === "dinheiro") { if (!caixa) { toast("Abra o caixa para pagar com dinheiro da gaveta.", true); return; } upd.caixa_id = caixa.id; }
+    const { error } = await sb.from("despesas").update(upd).eq("id", Number(b.dataset.pagar));
+    if (error) { toast(msgErro(error), true); return; }
+    toast("Despesa marcada como paga"); carregarDespesas();
+  }
+
+  // ---------- painel dos donos ----------
+  let painelPronto = false;
+  async function iniciarPainel() {
+    if (!painelPronto) {
+      const [a, m] = hoje().split("-").map(Number);
+      const opts = [];
+      for (let i = 0; i < 12; i++) { const d = new Date(Date.UTC(a, m - 1 - i, 1)); const s = d.toISOString().slice(0, 10); opts.push(`<option value="${s}">${nomeMesLongo(s)}</option>`); }
+      $("p-mes").innerHTML = opts.join(""); painelPronto = true;
+    }
+    carregarPainel();
+  }
+  async function carregarPainel() {
+    const mes = $("p-mes").value;
+    const h = hoje();
+    const [flu, cat, emdia, v30, v90, ap] = await Promise.all([
+      sb.from("v_fluxo_mensal").select("mes,receita,despesa,lucro").order("mes", { ascending: false }).limit(12),
+      sb.from("v_despesas_categoria_mes").select("categoria,total").eq("mes", mes).order("total", { ascending: false }),
+      sb.from("v_clientes_situacao").select("id", { count: "exact", head: true }).eq("ativo", true).eq("situacao", "em_dia"),
+      sb.from("v_clientes_situacao").select("id", { count: "exact", head: true }).eq("ativo", true).eq("situacao", "vencido").gte("vencimento", somaDias(h, -30)),
+      sb.from("v_clientes_situacao").select("id", { count: "exact", head: true }).eq("ativo", true).eq("situacao", "vencido").lt("vencimento", somaDias(h, -30)).gte("vencimento", somaDias(h, -90)),
+      sb.from("v_despesas_a_pagar").select("valor"),
+    ]);
+    if (flu.error) { toast("Rode o arquivo v3 do banco: " + msgErro(flu.error), true); return; }
+    const linhas = flu.data || [];
+    const atual = linhas.find((l) => l.mes === mes) || { receita: 0, despesa: 0, lucro: 0 };
+    $("p-entrou").textContent = R(atual.receita); $("p-saiu").textContent = R(atual.despesa); $("p-lucro").textContent = R(atual.lucro);
+    $("p-margem").textContent = Number(atual.receita) > 0 ? `${((Number(atual.lucro) / Number(atual.receita)) * 100).toFixed(1).replace(".", ",")}% de margem` : "";
+    $("p-lucro").style.color = Number(atual.lucro) < 0 ? "#FF9A9A" : "";
+
+    // grafico dos ultimos 6 meses (do mais antigo para o mais novo)
+    const seis = linhas.filter((l) => l.mes <= mes).slice(0, 6).reverse();
+    const maxV = Math.max(1, ...seis.map((l) => Math.max(Number(l.receita), Number(l.despesa))));
+    $("p-grafico").innerHTML = seis.length ? `<svg viewBox="0 0 480 190" style="width:100%;max-height:240px" role="img" aria-label="Entradas e saídas por mês">` +
+      seis.map((l, i) => {
+        const slot = 480 / seis.length, bw = Math.min(30, slot / 3), x = i * slot + slot / 2;
+        const hr = (Number(l.receita) / maxV) * 130, hd = (Number(l.despesa) / maxV) * 130;
+        return `<rect x="${x - bw - 2}" y="${150 - hr}" width="${bw}" height="${hr}" rx="4" fill="#22E36B"/>` +
+               `<rect x="${x + 2}" y="${150 - hd}" width="${bw}" height="${hd}" rx="4" fill="#FF6B6B"/>` +
+               `<text x="${x}" y="172" text-anchor="middle" fill="#9A9AA2" font-size="13">${nomeMes(l.mes)}</text>`;
+      }).join("") + `</svg><p class="muted" style="font-size:13px"><span style="color:#22E36B">■</span> Entrou &nbsp; <span style="color:#FF6B6B">■</span> Saiu</p>` : '<p class="muted">Sem dados ainda.</p>';
+
+    const cats = cat.data || [], maxC = Math.max(1, ...cats.map((c) => Number(c.total)));
+    $("p-categorias").innerHTML = cats.length ? cats.map((c) => `<li><div class="rot"><span>${esc(c.categoria)}</span><b>${R(c.total)}</b></div><div class="trilho"><div class="barra" style="width:${(Number(c.total) / maxC) * 100}%"></div></div></li>`).join("") : '<li class="muted">Nenhuma despesa lançada neste mês.</li>';
+
+    $("p-emdia").textContent = emdia.count != null ? emdia.count.toLocaleString("pt-BR") : "—";
+    $("p-v30").textContent = v30.count != null ? v30.count.toLocaleString("pt-BR") : "—";
+    $("p-v90").textContent = v90.count != null ? v90.count.toLocaleString("pt-BR") : "—";
+    $("p-apagar").textContent = R((ap.data || []).reduce((s, d) => s + Number(d.valor), 0));
+  }
+
+  document.addEventListener("DOMContentLoaded", iniciar);
+})();

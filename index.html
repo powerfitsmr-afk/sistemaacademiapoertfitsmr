@@ -2,159 +2,218 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Teste de reconhecimento facial</title>
-<style>
-  :root { color-scheme: light dark; }
-  body { font-family: system-ui, sans-serif; margin: 0; padding: 12px; background: #111; color: #eee; }
-  h1 { font-size: 20px; margin: 4px 0 8px; }
-  #wrap { position: relative; display: inline-block; max-width: 100%; }
-  video { max-width: 100%; max-height: 52vh; transform: scaleX(-1); background: #000; border-radius: 8px; }
-  canvas#ov { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform: scaleX(-1); pointer-events: none; }
-  button { font-size: 17px; padding: 12px 16px; margin: 4px 4px 4px 0; border-radius: 8px; border: 0; background: #2d6cdf; color: #fff; }
-  button:disabled { background: #444; color: #999; }
-  button.sec { background: #555; }
-  #st { font-weight: 600; margin: 6px 0; min-height: 24px; color: #7fe08a; }
-  table { border-collapse: collapse; margin-top: 8px; font-size: 16px; width: 100%; max-width: 560px; }
-  td { padding: 6px 8px; border-bottom: 1px solid #333; }
-  td:last-child { text-align: right; font-weight: 600; }
-  #res { white-space: pre-wrap; background: #1d1d1d; padding: 10px; border-radius: 8px; margin-top: 10px; max-width: 560px; }
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B0B0C">
+<title>Power Fitness</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<h1>Teste de reconhecimento facial</h1>
-<div id="st">Carregando…</div>
-<div>
-  <button id="bIniciar" disabled>1. Ligar a câmera</button>
-  <button id="bEu" class="sec" disabled>2. Gravar meu rosto</button>
-  <button id="bOutro" class="sec" disabled>3. Gravar outra pessoa</button>
-  <button id="bRes" class="sec" disabled>4. Resumo do teste</button>
+
+<!-- LOGIN -->
+<section id="tela-login" class="login" hidden>
+  <form id="form-login" class="login-card" autocomplete="on">
+    <div class="marca grande"><img src="logo.png" alt="" onerror="this.remove()"><span>POWER <b>FITNESS</b></span></div>
+    <p class="muted">Entre para continuar</p>
+    <label>E-mail<input id="login-email" type="email" required autocomplete="username" placeholder="voce@email.com"></label>
+    <label>Senha<input id="login-senha" type="password" required autocomplete="current-password" placeholder="••••••••"></label>
+    <button class="btn primario grande" type="submit">Entrar</button>
+    <p id="login-erro" class="erro" hidden></p>
+  </form>
+</section>
+
+<!-- APP -->
+<div id="app" hidden>
+  <header class="topo">
+    <div class="marca"><img src="logo.png" alt="" onerror="this.remove()"><span>POWER <b>FITNESS</b></span></div>
+    <nav class="abas" id="abas">
+      <button data-aba="balcao" class="ativa">Balcão</button>
+      <button data-aba="caixa">Caixa</button>
+      <button data-aba="despesas">Despesas</button>
+      <button data-aba="painel" data-admin>Painel</button>
+    </nav>
+    <div class="topo-dir">
+      <span id="pill-caixa" class="pill"></span>
+      <span id="quem" class="muted"></span>
+      <button id="btn-sair" class="btn fantasma pequeno">Sair</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- BALCAO -->
+    <section id="aba-balcao" class="aba">
+      <div id="aviso-caixa" class="aviso" hidden>
+        O caixa está fechado. Para receber pagamentos, <a href="#" data-ir="caixa">abra o caixa</a>.
+      </div>
+      <div class="grade-balcao">
+        <div class="col">
+          <div class="busca">
+            <input id="busca" type="search" placeholder="Buscar cliente por nome, código ou CPF" autocomplete="off" autofocus>
+          </div>
+          <ul id="resultados" class="lista"></ul>
+          <p id="busca-vazio" class="muted centro" hidden>Nenhum cliente encontrado.</p>
+        </div>
+        <div class="col">
+          <div id="cliente-vazio" class="vazio">
+            <div class="vazio-icone">⌕</div>
+            <p>Busque um cliente para receber a mensalidade.</p>
+          </div>
+          <div id="cliente" class="cartao" hidden>
+            <div class="cliente-topo">
+              <div>
+                <h2 id="c-nome"></h2>
+                <p class="muted">Código <b id="c-codigo"></b> · <span id="c-cpf"></span></p>
+              </div>
+              <span id="c-situacao" class="selo"></span>
+            </div>
+            <div class="info-linha">
+              <div><small>Vencimento</small><strong id="c-venc"></strong></div>
+              <div><small>Último plano</small><strong id="c-plano"></strong></div>
+            </div>
+
+            <label>Plano
+              <select id="c-plano-sel"></select>
+            </label>
+            <label>Valor (R$)
+              <input id="c-valor" type="text" inputmode="decimal" placeholder="0,00">
+            </label>
+            <div class="rotulo">Forma de pagamento</div>
+            <div class="formas" id="formas">
+              <button type="button" data-forma="dinheiro">Dinheiro</button>
+              <button type="button" data-forma="pix">Pix</button>
+              <button type="button" data-forma="debito">Débito</button>
+              <button type="button" data-forma="credito">Crédito</button>
+            </div>
+            <p id="c-previa" class="previa"></p>
+            <button id="btn-receber" class="btn primario grande" disabled>Receber pagamento</button>
+            <p id="c-msg" class="msg" hidden></p>
+
+            <h3>Últimos pagamentos</h3>
+            <ul id="c-hist" class="hist"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CAIXA -->
+    <section id="aba-caixa" class="aba" hidden>
+      <div id="caixa-fechado" class="cartao estreito" hidden>
+        <h2>Abrir o caixa</h2>
+        <p class="muted">Quanto de troco tem na gaveta agora?</p>
+        <label>Troco inicial (R$)<input id="troco-inicial" type="text" inputmode="decimal" placeholder="100,00"></label>
+        <button id="btn-abrir" class="btn primario grande">Abrir caixa</button>
+        <p id="abrir-msg" class="msg" hidden></p>
+        <div id="ultimo-fechamento" class="muted"></div>
+      </div>
+
+      <div id="caixa-aberto" hidden>
+        <div class="cartoes">
+          <div class="kpi"><small>Entradas de hoje</small><strong id="k-total"></strong></div>
+          <div class="kpi"><small>Pix e cartões</small><strong id="k-digital"></strong></div>
+          <div class="kpi destaque"><small>Dinheiro esperado na gaveta</small><strong id="k-esperado"></strong></div>
+        </div>
+        <div class="grade-2">
+          <div class="cartao">
+            <h3>Entradas por forma</h3>
+            <ul id="entradas-forma" class="lista-simples"></ul>
+            <div class="linha-total"><span>Troco inicial</span><b id="f-troco0"></b></div>
+            <div class="linha-total"><span>+ Dinheiro recebido</span><b id="f-din"></b></div>
+            <div class="linha-total"><span>− Despesas pagas em dinheiro</span><b id="f-saidas"></b></div>
+            <div class="linha-total forte"><span>Esperado na gaveta</span><b id="f-esperado"></b></div>
+          </div>
+          <div class="cartao">
+            <h3>Fechar o caixa</h3>
+            <label>Dinheiro contado na gaveta (R$)<input id="f-contado" type="text" inputmode="decimal" placeholder="0,00"></label>
+            <label>Troco que fica para amanhã (R$)<input id="f-deixar" type="text" inputmode="decimal" placeholder="100,00"></label>
+            <div class="linha-total"><span>Diferença (contado − esperado)</span><b id="f-dif"></b></div>
+            <div class="linha-total forte"><span>Retirada do dono</span><b id="f-retirada"></b></div>
+            <button id="btn-fechar" class="btn primario grande">Fechar caixa</button>
+            <p id="fechar-msg" class="msg" hidden></p>
+          </div>
+        </div>
+        <div class="cartao">
+          <h3>Movimentos de hoje</h3>
+          <ul id="movimentos" class="hist"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- DESPESAS -->
+    <section id="aba-despesas" class="aba" hidden>
+      <div class="grade-2">
+        <div class="cartao">
+          <h3>Lançar despesa</h3>
+          <label>Categoria<select id="d-cat"></select></label>
+          <label>Descrição (opcional)<input id="d-desc" type="text" placeholder="Ex.: conta de luz de dezembro"></label>
+          <label>Valor (R$)<input id="d-valor" type="text" inputmode="decimal" placeholder="0,00"></label>
+          <label>Vencimento<input id="d-venc" type="date"></label>
+          <label class="check"><input id="d-pago" type="checkbox" checked> Já foi paga</label>
+          <div id="d-forma-box">
+            <div class="rotulo">Como foi paga</div>
+            <div class="formas" id="d-formas">
+              <button type="button" data-forma="dinheiro">Dinheiro (da gaveta)</button>
+              <button type="button" data-forma="pix">Pix</button>
+              <button type="button" data-forma="transferencia">Transferência</button>
+              <button type="button" data-forma="boleto">Boleto</button>
+              <button type="button" data-forma="debito">Débito</button>
+              <button type="button" data-forma="credito">Crédito</button>
+            </div>
+          </div>
+          <label class="check"><input id="d-rec" type="checkbox"> Repete todo mês</label>
+          <button id="btn-despesa" class="btn primario grande">Salvar despesa</button>
+          <p id="d-msg" class="msg" hidden></p>
+        </div>
+        <div class="col">
+          <div class="cartao">
+            <h3>A pagar</h3>
+            <ul id="d-apagar" class="hist"></ul>
+          </div>
+          <div class="cartao">
+            <h3>Pagas neste mês</h3>
+            <ul id="d-pagas" class="hist"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAINEL -->
+    <section id="aba-painel" class="aba" hidden>
+      <div class="painel-topo">
+        <h2>Resultado do mês</h2>
+        <select id="p-mes"></select>
+      </div>
+      <div class="cartoes">
+        <div class="kpi"><small>Entrou</small><strong id="p-entrou"></strong></div>
+        <div class="kpi"><small>Saiu</small><strong id="p-saiu"></strong></div>
+        <div class="kpi destaque"><small>Lucro</small><strong id="p-lucro"></strong><em id="p-margem"></em></div>
+      </div>
+      <p class="muted nota">As despesas só entram na conta a partir de quando forem lançadas aqui. Por isso o lucro dos meses antigos aparece sem despesas.</p>
+      <div class="grade-2">
+        <div class="cartao">
+          <h3>Últimos 6 meses</h3>
+          <div id="p-grafico"></div>
+        </div>
+        <div class="cartao">
+          <h3>Despesas por categoria</h3>
+          <ul id="p-categorias" class="barras"></ul>
+        </div>
+      </div>
+      <div class="cartoes">
+        <div class="kpi"><small>Clientes em dia</small><strong id="p-emdia"></strong></div>
+        <div class="kpi"><small>Venceram nos últimos 30 dias</small><strong id="p-v30"></strong></div>
+        <div class="kpi"><small>Venceram entre 31 e 90 dias</small><strong id="p-v90"></strong></div>
+        <div class="kpi"><small>Despesas a pagar</small><strong id="p-apagar"></strong></div>
+      </div>
+    </section>
+  </main>
 </div>
-<div id="wrap"><video id="v" autoplay muted playsinline></video><canvas id="ov"></canvas></div>
-<table>
-  <tr><td>Resolução da câmera</td><td id="mRes">-</td></tr>
-  <tr><td>Rosto detectado</td><td id="mDet">-</td></tr>
-  <tr><td>Tamanho do rosto na imagem</td><td id="mTam">-</td></tr>
-  <tr><td>Tempo por reconhecimento</td><td id="mMs">-</td></tr>
-  <tr><td>Luz (0 escuro a 255 claro)</td><td id="mLuz">-</td></tr>
-  <tr><td>Parecido com o meu rosto</td><td id="mEu">-</td></tr>
-  <tr><td>Parecido com a outra pessoa</td><td id="mOutro">-</td></tr>
-</table>
-<div id="res"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@vladmandic/human/dist/human.js"></script>
-<script>
-const $ = id => document.getElementById(id);
-const st = t => { $('st').textContent = t; };
-let human, rodando = false;
-let embEu = null, embOutro = null, ultimo = null;
-const amostras = { ms: [], tam: [], luz: [], det: 0, total: 0 };
+<div id="toast" class="toast" hidden></div>
 
-function sim(a, b) {
-  if (!a || !b) return null;
-  const f = (human.match && human.match.similarity) ? human.match.similarity.bind(human.match) : human.similarity.bind(human);
-  return f(a, b);
-}
-const mediana = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
-
-async function carregar() {
-  try {
-    if (typeof Human === 'undefined') throw new Error('biblioteca nao carregou (sem internet?)');
-    human = new Human.Human({
-      modelBasePath: 'https://cdn.jsdelivr.net/npm/@vladmandic/human/models/',
-      backend: 'webgl',
-      cacheSensitivity: 0,
-      face: { enabled: true, detector: { rotation: false, maxDetected: 1 }, mesh: { enabled: false }, iris: { enabled: false },
-              description: { enabled: true }, emotion: { enabled: false }, antispoof: { enabled: false }, liveness: { enabled: false } },
-      body: { enabled: false }, hand: { enabled: false }, object: { enabled: false }, gesture: { enabled: false },
-      filter: { enabled: true, equalization: false }
-    });
-    await human.load();
-    await human.warmup();
-    st('Pronto. Toque em "Ligar a câmera". (motor: ' + human.tf.getBackend() + ')');
-    $('bIniciar').disabled = false;
-  } catch (e) { st('Erro ao carregar: ' + e.message); }
-}
-
-async function ligar() {
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
-    const v = $('v'); v.srcObject = stream; await v.play();
-    $('mRes').textContent = v.videoWidth + ' x ' + v.videoHeight;
-    $('bIniciar').disabled = true; $('bEu').disabled = false; $('bOutro').disabled = false; $('bRes').disabled = false;
-    st('Câmera ligada. Fique a cerca de 50 a 80 cm, olhando para o tablet.');
-    rodando = true; laco(); luz();
-  } catch (e) { st('Não abriu a câmera: ' + e.message + '. Permita a câmera no navegador.'); }
-}
-
-async function laco() {
-  const v = $('v'), ov = $('ov'), ctx = ov.getContext('2d');
-  while (rodando) {
-    const t0 = performance.now();
-    const r = await human.detect(v);
-    const ms = performance.now() - t0;
-    ov.width = v.videoWidth; ov.height = v.videoHeight; ctx.clearRect(0, 0, ov.width, ov.height);
-    amostras.total++;
-    const f = r.face && r.face[0];
-    if (f) {
-      amostras.det++; ultimo = f.embedding || null;
-      const [x, y, w, h] = f.box;
-      ctx.strokeStyle = '#7fe08a'; ctx.lineWidth = 4; ctx.strokeRect(x, y, w, h);
-      const tam = Math.round(100 * w / v.videoWidth);
-      amostras.ms.push(ms); amostras.tam.push(tam);
-      if (amostras.ms.length > 300) { amostras.ms.shift(); amostras.tam.shift(); }
-      $('mDet').textContent = 'sim (' + Math.round((f.score || 0) * 100) + '%)';
-      $('mTam').textContent = tam + '% da largura';
-      $('mMs').textContent = Math.round(ms) + ' ms';
-      const se = sim(embEu, ultimo), so = sim(embOutro, ultimo);
-      $('mEu').textContent = se == null ? '-' : Math.round(se * 100) + '%';
-      $('mOutro').textContent = so == null ? '-' : Math.round(so * 100) + '%';
-    } else {
-      ultimo = null; $('mDet').textContent = 'não';
-    }
-    await new Promise(r => setTimeout(r, 30));
-  }
-}
-
-function luz() {
-  const c = document.createElement('canvas'); c.width = 32; c.height = 18; const x = c.getContext('2d', { willReadFrequently: true });
-  setInterval(() => {
-    const v = $('v'); if (!v.videoWidth) return;
-    x.drawImage(v, 0, 0, 32, 18); const d = x.getImageData(0, 0, 32, 18).data; let s = 0;
-    for (let i = 0; i < d.length; i += 4) s += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-    const m = Math.round(s / (d.length / 4)); amostras.luz.push(m); if (amostras.luz.length > 100) amostras.luz.shift();
-    $('mLuz').textContent = m;
-  }, 500);
-}
-
-function gravar(qual) {
-  if (!ultimo) { st('Nenhum rosto detectado agora. Chegue mais perto e tente de novo.'); return; }
-  if (qual === 'eu') embEu = Array.from(ultimo); else embOutro = Array.from(ultimo);
-  st('Rosto gravado (' + (qual === 'eu' ? 'o meu' : 'outra pessoa') + '). Agora olhe para o tablet e depois peça para a outra pessoa olhar.');
-}
-
-function resumo() {
-  const ms = mediana(amostras.ms), tam = mediana(amostras.tam), luzm = mediana(amostras.luz);
-  const taxa = amostras.total ? Math.round(100 * amostras.det / amostras.total) : 0;
-  const l = [];
-  l.push('Resolução: ' + $('mRes').textContent);
-  l.push('Rosto detectado em ' + taxa + '% dos quadros');
-  l.push('Tempo mediano por reconhecimento: ' + (ms ? Math.round(ms) + ' ms' : '-'));
-  l.push('Tamanho mediano do rosto: ' + (tam ? tam + '% da largura' : '-'));
-  l.push('Luz mediana: ' + (luzm ?? '-'));
-  l.push('Parecido com o meu rosto: ' + $('mEu').textContent + ' | com a outra pessoa: ' + $('mOutro').textContent);
-  l.push('Motor: ' + human.tf.getBackend() + ' | Aparelho: ' + navigator.userAgent.slice(0, 80));
-  l.push('');
-  l.push('Como ler: o ideal é tempo abaixo de 700 ms, detecção acima de 90%, luz entre 80 e 200, e "parecido comigo" bem mais alto que "parecido com a outra pessoa".');
-  $('res').textContent = l.join('\n');
-  st('Resumo pronto. Tire um print desta tela e mande na conversa.');
-}
-
-$('bIniciar').onclick = ligar;
-$('bEu').onclick = () => gravar('eu');
-$('bOutro').onclick = () => gravar('outro');
-$('bRes').onclick = resumo;
-window.addEventListener('load', carregar);
-</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

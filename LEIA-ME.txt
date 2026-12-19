@@ -1,0 +1,32 @@
+POWER FITNESS - app da recepcao e dos donos (versao 1)
+
+O QUE TEM
+- Balcao: buscar cliente (nome, codigo ou CPF), escolher plano, forma de pagamento e receber.
+- Caixa: abrir com o troco, ver as entradas por forma, fechar com o dinheiro contado.
+- Despesas: lancar e marcar como paga (so o dono marca).
+- Painel (so dono): entrou, saiu, lucro, despesas por categoria, clientes em dia e vencidos.
+
+PASSO A PASSO
+1) No Supabase (projeto NOVO), SQL Editor: rode o academia_schema_v3_financeiro.sql
+   (use o arquivo reenviado junto com este; so rode uma vez).
+
+2) Criar os usuarios: Supabase > Authentication > Users > Add user > Create new user
+   (e-mail + senha, marque "Auto Confirm User"). Crie um para cada dono e um para a recepcao.
+   Depois, no SQL Editor, de a cada um o seu papel (troque os e-mails):
+
+   insert into public.perfis (user_id, nome, papel)
+   select id, 'Nome do Dono', 'admin' from auth.users where email = 'dono@email.com';
+
+   insert into public.perfis (user_id, nome, papel)
+   select id, 'Recepcao', 'recepcao' from auth.users where email = 'recepcao@email.com';
+
+   Seguranca: em Authentication > Sign In / Providers, DESLIGUE "Allow new users to sign up".
+
+3) Abra o arquivo config.js e cole a URL do projeto e a chave PUBLICA (anon / publishable).
+   Nunca use a chave "service_role".
+
+4) Logo: coloque o arquivo logo.png nesta pasta (opcional; sem ele aparece so o nome).
+
+5) Publicar: crie um repositorio no GitHub, envie estes arquivos, e na Vercel clique em
+   Add New > Project > escolha o repositorio > Deploy. Nao precisa configurar nada
+   (e um site estatico).
