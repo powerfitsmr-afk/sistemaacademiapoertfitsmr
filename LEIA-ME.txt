@@ -98,3 +98,15 @@ Observacoes:
   a janela preta do .bat na barra de tarefas.
 - Mantenha o Windows sem suspender: Configuracoes > Sistema > Energia > "Nunca" suspender.
 - Programas antigos que usam a COM2 (Teknew) devem ficar fechados.
+
+=====================================================================
+RELATORIOS (aba "Relatorios", so para o dono)
+=====================================================================
+Rode antes o arquivo academia_schema_v9_relatorios.sql (depois do v8).
+Relatorios: Clientes (em dia, vencem em 7 dias, vencidos por faixa, sem matricula,
+inativos, com botao WhatsApp para cobrar), Entradas, Despesas, Estoque, Caixa,
+Resultado por mes, Acessos da catraca e Clientes novos.
+- Escolha o periodo no topo (hoje, 7 dias, este mes, mes passado, datas livres...).
+- Clique no titulo de uma coluna para ordenar; use "Filtrar" para buscar na lista.
+- "Baixar Excel" baixa a lista (abre direto no Excel); "Imprimir" imprime o relatorio.
+- Entradas e acessos so contam a partir da data de inicio (config inicio_relatorios).

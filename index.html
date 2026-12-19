@@ -36,6 +36,7 @@
       <button data-aba="produtos">Produtos</button>
       <button data-aba="rostos">Rostos</button>
       <button data-aba="painel" data-admin>Painel</button>
+      <button data-aba="relatorios" data-admin>Relatórios</button>
     </nav>
     <div class="topo-dir">
       <button id="btn-quiosque" class="btn fantasma pequeno" title="Abrir a tela da catraca (monitor da webcam)">Quiosque</button>
@@ -290,6 +291,21 @@
         <div class="kpi"><small>Produtos com estoque baixo</small><strong id="p-baixo"></strong></div>
       </div>
     </section>
+    <!-- RELATORIOS -->
+    <section id="aba-relatorios" class="aba" hidden>
+      <div class="painel-topo"><h2>Relatórios</h2></div>
+      <nav class="rel-escolha" id="rel-escolha"></nav>
+      <div class="rel-filtros" id="rel-filtros">
+        <label>Período <select id="rel-periodo"></select></label>
+        <span id="rel-datas" class="rel-datas" hidden>
+          <label>De <input type="date" id="rel-de"></label>
+          <label>até <input type="date" id="rel-ate"></label>
+        </span>
+        <span class="espaco"></span>
+        <button type="button" id="rel-imprimir" class="btn fantasma pequeno">Imprimir</button>
+      </div>
+      <div id="rel-corpo"></div>
+    </section>
   </main>
 </div>
 
@@ -309,6 +325,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
+<script src="relatorios.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

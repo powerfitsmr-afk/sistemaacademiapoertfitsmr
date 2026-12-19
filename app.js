@@ -72,6 +72,7 @@
       return;
     }
     sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+    if (window.PFRel) PFRel.init({ sb, toast, msgErro });
     ligarEventos();
     const { data } = await sb.auth.getSession();
     if (data && data.session) await entrar(data.session.user); else $("tela-login").hidden = false;
@@ -170,6 +171,7 @@
     if (aba === "caixa") carregarTelaCaixa();
     if (aba === "despesas") carregarDespesas();
     if (aba === "painel") iniciarPainel();
+    if (aba === "relatorios" && window.PFRel) PFRel.abrir();
   }
 
   // ---------- dados base ----------
