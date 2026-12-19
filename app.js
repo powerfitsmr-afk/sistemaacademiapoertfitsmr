@@ -39,6 +39,8 @@
   let cliente = null;        // cliente selecionado no balcao
   let formaPag = null;
   let formaDesp = "dinheiro";
+  let canal = null;          // conversa com a tela do quiosque
+  let pongResolve = null;
   let produtos = [];
   let carrinho = new Map();  // produto_id -> quantidade
   let formaVenda = null;
@@ -125,6 +127,16 @@
     $("btn-despesa").addEventListener("click", salvarDespesa);
     $("d-apagar").addEventListener("click", pagarDespesa);
 
+    // rostos e quiosque
+    try { canal = new BroadcastChannel("pf-quiosque"); canal.onmessage = aoReceberQuiosque; } catch (e) { canal = null; }
+    $("btn-quiosque").addEventListener("click", () => window.open("quiosque.html", "pf-quiosque", "popup,width=1280,height=800"));
+    $("btn-liberar").addEventListener("click", liberarCatraca);
+    $("btn-rosto").addEventListener("click", () => cliente && iniciarCadastroRosto(cliente.id, cliente.nome));
+    $("btn-apagar-rosto").addEventListener("click", apagarRosto);
+    $("btn-cancelar-rosto").addEventListener("click", () => { if (canal) canal.postMessage({ t: "cancelar" }); $("faixa-rosto").hidden = true; });
+    $("r-busca").addEventListener("input", () => { clearTimeout(timerBusca); timerBusca = setTimeout(carregarRostos, 250); });
+    $("r-lista").addEventListener("click", (e) => { const b = e.target.closest("button[data-rosto]"); if (b) iniciarCadastroRosto(Number(b.dataset.rosto), b.dataset.nome); });
+
     // clientes
     $("btn-novo-cliente").addEventListener("click", novoCliente);
     $("btn-editar-cliente").addEventListener("click", editarCliente);
@@ -155,6 +167,7 @@
     if (aba === "balcao") { atualizarAvisoCaixa(); $("busca").focus(); }
     if (aba === "vender") { atualizarAvisoCaixa(); carregarProdutos().then(() => { desenharGrade(); desenharCarrinho(); }); $("v-busca").focus(); }
     if (aba === "produtos") carregarProdutos().then(listarProdutos);
+    if (aba === "rostos") carregarRostos();
     if (aba === "caixa") carregarTelaCaixa();
     if (aba === "despesas") carregarDespesas();
     if (aba === "painel") iniciarPainel();
@@ -229,6 +242,7 @@
     $("c-hist").innerHTML = '<li class="muted">Carregando…</li>';
     document.querySelectorAll("#resultados li").forEach((li) => li.classList.toggle("sel", Number(li.dataset.id) === id));
     atualizarBotaoReceber();
+    atualizarLinhaRosto(id);
 
     const [mat, pag] = await Promise.all([
       sb.from("matriculas").select("plano_id,valor,vencimento,planos(nome)").eq("cliente_id", id).order("vencimento", { ascending: false }).limit(1),
@@ -605,6 +619,80 @@
     toast("Dados atualizados");
     const { data: novo } = await sb.from("v_clientes_situacao").select("id,nome,cpf,codigo_acesso,vencimento,situacao").eq("id", cliente.id).single();
     await abrirCliente(cliente.id, novo || cliente); buscar();
+  }
+
+  // ---------- rostos (cadastro na webcam do quiosque) ----------
+  function aoReceberQuiosque(ev) {
+    const m = ev.data; if (!m || !m.t) return;
+    if (m.t === "pong" && pongResolve) { pongResolve(m); pongResolve = null; }
+    else if (m.t === "progresso") { $("faixa-rosto-texto").textContent = m.texto; }
+    else if (m.t === "cadastro_ok") {
+      $("faixa-rosto").hidden = true;
+      toast(m.teste === false ? "Rosto guardado, mas o teste não reconheceu. Se quiser, refaça." : "Rosto cadastrado e testado com sucesso!", m.teste === false);
+      if (cliente) atualizarLinhaRosto(cliente.id);
+      if (!$("aba-rostos").hidden) carregarRostos();
+    } else if (m.t === "cadastro_erro") { $("faixa-rosto").hidden = true; toast(m.texto || "Não foi possível cadastrar o rosto.", true); }
+    else if (m.t === "liberado") toast(m.ok ? "Catraca liberada" : "Quiosque sem catraca conectada. Conecte em ⚙ no quiosque.", !m.ok);
+  }
+  function pingQuiosque() {
+    return new Promise((res) => {
+      if (!canal) return res(null);
+      const t = setTimeout(() => { pongResolve = null; res(null); }, 1300);
+      pongResolve = (m) => { clearTimeout(t); res(m); };
+      canal.postMessage({ t: "ping" });
+    });
+  }
+  async function liberarCatraca() {
+    const q = await pingQuiosque();
+    if (!q) { toast('Abra o quiosque (botão "Quiosque", no topo) para controlar a catraca.', true); return; }
+    if (!confirm("Liberar a catraca agora?")) return;
+    const { data: u } = await sb.auth.getUser();
+    canal.postMessage({ t: "liberar", quem: u && u.user ? u.user.email : "" });
+  }
+  async function iniciarCadastroRosto(id, nome) {
+    const q = await pingQuiosque();
+    if (!q) { toast('Abra o quiosque (botão "Quiosque", no topo) e tente de novo.', true); return; }
+    if (q.ocupado) { toast("O quiosque está ocupado. Tente em instantes.", true); return; }
+    const v = await pedir(`Rosto de ${nome}`, [{
+      id: "ok", tipo: "select", valor: "",
+      label: "O cliente autoriza o uso do rosto para entrar na academia? Guardamos só um código numérico, sem foto, e ele pode pedir para apagar quando quiser.",
+      opcoes: [["", "Escolha…"], ["sim", "Sim, o cliente autorizou"], ["nao", "Não autorizou"]],
+    }], "Começar", (x) => (x.ok !== "sim" ? "Só é possível cadastrar com a autorização do cliente." : ""));
+    if (!v) return;
+    $("faixa-rosto-texto").textContent = `Cadastrando o rosto de ${nome}: peça ao cliente para ficar na frente da webcam da catraca.`;
+    $("faixa-rosto").hidden = false;
+    canal.postMessage({ t: "cadastrar", cliente: { id, nome }, consentimento: true });
+  }
+  async function atualizarLinhaRosto(id) {
+    $("c-rosto-txt").textContent = "Rosto: verificando…";
+    const { count, error } = await sb.from("rostos").select("id", { count: "exact", head: true }).eq("cliente_id", id);
+    if (!cliente || cliente.id !== id) return;
+    if (error) { $("c-rosto-txt").textContent = "Rosto: sem dados (rode o v7 do banco)"; return; }
+    const tem = (count || 0) > 0;
+    $("c-rosto-txt").textContent = tem ? `Rosto cadastrado ✓ (${count} amostras)` : "Sem rosto cadastrado";
+    $("btn-rosto").textContent = tem ? "Refazer rosto" : "Cadastrar rosto";
+    $("btn-apagar-rosto").hidden = !tem;
+  }
+  async function apagarRosto() {
+    if (!cliente || !confirm(`Apagar o rosto de ${cliente.nome}? Ele precisará cadastrar de novo para usar a catraca.`)) return;
+    const { error } = await sb.rpc("apagar_rosto", { p_cliente: cliente.id });
+    if (error) { toast(msgErro(error), true); return; }
+    toast("Rosto apagado"); if (canal) canal.postMessage({ t: "sincronizar" }); atualizarLinhaRosto(cliente.id);
+  }
+  async function carregarRostos() {
+    const q = $("r-busca").value.trim().replace(/[%_,()]/g, " ").trim();
+    let lista = sb.from("v_pendentes_rosto").select("id,nome,codigo_acesso,situacao,vencimento").order("vencimento", { ascending: false }).limit(50);
+    if (q.length >= 2) lista = lista.ilike("nome", `%${q}%`);
+    const [com, falta, itens] = await Promise.all([
+      sb.from("v_rostos_status").select("cliente_id", { count: "exact", head: true }),
+      sb.from("v_pendentes_rosto").select("id", { count: "exact", head: true }),
+      lista,
+    ]);
+    $("r-com").textContent = com.count != null ? com.count.toLocaleString("pt-BR") : "—";
+    $("r-faltam").textContent = falta.count != null ? falta.count.toLocaleString("pt-BR") : "—";
+    if (itens.error) { toast("Rode o arquivo v7 do banco: " + msgErro(itens.error), true); return; }
+    $("r-lista").innerHTML = (itens.data || []).length ? itens.data.map((c) => `<li><span><b>${esc(c.nome)}</b><br><small>Código ${esc(c.codigo_acesso || "—")} · ${c.situacao === "em_dia" ? "em dia" : "venceu em " + fmtData(c.vencimento)}</small></span>
+        <span class="dir"><button class="btn primario mini" data-rosto="${c.id}" data-nome="${esc(c.nome)}">Cadastrar rosto</button></span></li>`).join("") : '<li class="muted">Ninguém na fila.</li>';
   }
 
   // ---------- painel dos donos ----------

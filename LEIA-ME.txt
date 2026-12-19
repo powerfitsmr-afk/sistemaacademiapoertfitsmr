@@ -28,6 +28,8 @@ PASSO A PASSO
 
 1d) Rode o academia_schema_v6_clientes.sql (cadastro de cliente novo e edicao de dados).
 
+1e) Rode o academia_schema_v7_rostos.sql (cadastro de rosto, sem foto, e reconhecimento).
+
 2) Criar os usuarios: Supabase > Authentication > Users > Add user > Create new user
    (e-mail + senha, marque "Auto Confirm User"). Crie um para cada dono e um para a recepcao.
    Depois, no SQL Editor, de a cada um o seu papel (troque os e-mails):
@@ -48,3 +50,16 @@ PASSO A PASSO
 5) Publicar: crie um repositorio no GitHub, envie estes arquivos, e na Vercel clique em
    Add New > Project > escolha o repositorio > Deploy. Nao precisa configurar nada
    (e um site estatico).
+
+QUIOSQUE (monitor da webcam / catraca)
+- No computador da recepcao, no Chrome, abra o app e clique em "Quiosque" (topo). Arraste essa janela para o
+  monitor da webcam e aperte F11 (ou use o botao "Tela cheia" no engrenagem).
+- Permita o uso da camera quando o Chrome perguntar.
+- Clique na engrenagem (canto inferior direito) > "Conectar catraca" e escolha a porta serial (COM2).
+  Feche antes os programas antigos que usam a COM2 (so um programa usa a porta por vez).
+  Na proxima vez o Chrome reabre a porta sozinho.
+- Cadastro de rosto: no Balcao, busque o cliente > "Cadastrar rosto" (ou aba Rostos). O cliente fica na frente
+  da webcam. O quiosque precisa estar aberto.
+- Enquanto "bloquear_vencidos" estiver false (tabela config), a catraca libera quem for reconhecido
+  e o sistema so registra se estava vencido. Para bloquear vencidos:
+  update public.config set valor = 'true' where chave = 'bloquear_vencidos';

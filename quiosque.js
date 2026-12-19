@@ -1,0 +1,330 @@
+/* Power Fitness - quiosque da catraca: reconhece o rosto, libera a catraca (Web Serial)
+   e faz o cadastro de rostos a pedido da recepcao. */
+(function () {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const cfgApp = window.CONFIG || {};
+  const PF = window.PFRostos;
+  const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+  const hojeStr = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  const fmtData = (s) => { const [a, m, d] = String(s).slice(0, 10).split("-"); return `${d}/${m}/${a}`; };
+  const diffDias = (a, b) => { const [a1, a2, a3] = a.split("-").map(Number), [b1, b2, b3] = b.split("-").map(Number); return Math.round((Date.UTC(b1, b2 - 1, b3) - Date.UTC(a1, a2 - 1, a3)) / 86400000); };
+  const semAcento = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9 ]/g, "");
+  const primeiroNome = (n) => { const p = String(n || "").trim().split(/\s+/); return p.length > 1 ? `${p[0]} ${p[p.length - 1][0]}.` : p[0] || ""; };
+
+  let sb = null;
+  let video = null;
+  let modo = "idle";                         // idle | cadastro | teste
+  let bloqueioAte = 0;                       // mostrando um resultado na tela
+  let janela = [], naoRec = 0;
+  const ultimoPorCliente = {};
+  let ultimoNaoRec = 0;
+  let cadastro = null, teste = null;
+  const cfg = { limite: 0.6, margem: 0.05, bloquear: false, tempo: 10, bemvindo: "SEJA BEM VINDO", vencido: "PROCURE A RECEPCAO" };
+  let canal = null;
+  const ind = { rostos: "…", catraca: false, internet: true };
+
+  // ---------- tela ----------
+  function mostrar(classe, m1, m2, m3) {
+    $("q-faixa").className = "faixa " + classe;
+    $("q-m1").textContent = m1 || ""; $("q-m2").textContent = m2 || ""; $("q-m3").textContent = m3 || "";
+  }
+  function resultado(classe, m1, m2, m3, ms) { mostrar(classe, m1, m2, m3); bloqueioAte = Date.now() + (ms || 3500); }
+  function pontos(n, total) {
+    const el = $("q-pontos"); el.hidden = n == null;
+    if (n != null) el.innerHTML = Array.from({ length: total }, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("");
+  }
+  function indicadores() {
+    $("q-ind").innerHTML = `<b class="${ind.rostos === "…" ? "" : "ok"}">${ind.rostos} rostos</b><b class="${ind.catraca ? "ok" : "ruim"}">catraca ${ind.catraca ? "conectada" : "desconectada"}</b><b class="${ind.internet ? "ok" : "ruim"}">${ind.internet ? "online" : "sem internet"}</b>`;
+  }
+  const log = (t) => { const e = $("q-log"); e.textContent = (e.textContent + new Date().toLocaleTimeString("pt-BR") + " " + t + "\n").split("\n").slice(-60).join("\n"); e.scrollTop = e.scrollHeight; };
+
+  // ---------- inicio ----------
+  async function iniciar() {
+    if (!window.supabase || /COLE_AQUI/.test(cfgApp.SUPABASE_URL || "COLE_AQUI")) { $("q-login").hidden = false; erroLogin("Falta configurar o config.js."); return; }
+    sb = window.supabase.createClient(cfgApp.SUPABASE_URL, cfgApp.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+    $("q-form-login").addEventListener("submit", async (e) => {
+      e.preventDefault(); $("q-login-erro").hidden = true;
+      const { data, error } = await sb.auth.signInWithPassword({ email: $("q-email").value.trim(), password: $("q-senha").value });
+      if (error) { erroLogin("E-mail ou senha incorretos."); return; }
+      await entrar(data.user);
+    });
+    const { data } = await sb.auth.getSession();
+    if (data && data.session) await entrar(data.session.user); else $("q-login").hidden = false;
+  }
+  function erroLogin(t) { const e = $("q-login-erro"); e.textContent = t; e.hidden = false; e.className = "erro"; }
+
+  async function entrar(user) {
+    const { data: papel } = await sb.rpc("papel_atual");
+    if (!papel) { await sb.auth.signOut(); $("q-login").hidden = false; erroLogin("Este usuário não tem perfil no sistema."); return; }
+    $("q-login").hidden = true; $("q").hidden = false;
+    ligarPainel(); indicadores();
+    try { if (navigator.wakeLock) navigator.wakeLock.request("screen").catch(() => {}); } catch (e) { /* ignorar */ }
+    try { canal = new BroadcastChannel("pf-quiosque"); canal.onmessage = aoReceberCanal; } catch (e) { log("Sem comunicação com a tela da recepção."); }
+
+    mostrar("neutro", "Carregando…", "Preparando o reconhecimento");
+    try { await PF.carregar((t) => mostrar("neutro", "Carregando…", t)); }
+    catch (e) { mostrar("bad", "Sem reconhecimento", e.message); return; }
+    await carregarConfig();
+    mostrar("neutro", "Carregando…", "Baixando os rostos cadastrados");
+    try { const r = await PF.sincronizar(sb, (a, b) => mostrar("neutro", "Carregando…", `Baixando rostos ${a} de ${b}`)); log(`Rostos: ${r.total} (novos ${r.novos})`); }
+    catch (e) { log("Falha ao baixar rostos: " + e.message); ind.internet = false; }
+    ind.rostos = PF.clientes(); indicadores();
+    await ligarCamera();
+    await reabrirCatraca();
+    mostrar("neutro", "Olhe para a câmera", "Aproxime-se da catraca");
+    laco();
+    setInterval(rotina, 60000);
+    setInterval(() => descarregarFila(), 30000);
+    window.addEventListener("online", () => { ind.internet = true; indicadores(); descarregarFila(); });
+    window.addEventListener("offline", () => { ind.internet = false; indicadores(); });
+  }
+
+  async function carregarConfig() {
+    const { data } = await sb.from("config").select("chave,valor");
+    if (!data) return;
+    const m = Object.fromEntries(data.map((d) => [d.chave, d.valor]));
+    if (m.limite_similaridade) cfg.limite = Number(m.limite_similaridade);
+    if (m.margem_similaridade) cfg.margem = Number(m.margem_similaridade);
+    cfg.bloquear = m.bloquear_vencidos === "true";
+    if (m.tempo_liberacao_seg) cfg.tempo = Number(m.tempo_liberacao_seg) || 10;
+    if (m.msg_bem_vindo) cfg.bemvindo = m.msg_bem_vindo;
+    if (m.msg_vencido) cfg.vencido = m.msg_vencido;
+  }
+
+  let ciclo = 0;
+  async function rotina() {
+    ciclo++;
+    try {
+      await PF.atualizarStatus(sb); ind.internet = true;
+      if (ciclo % 5 === 0) { await carregarConfig(); await PF.sincronizar(sb); ind.rostos = PF.clientes(); }
+    } catch (e) { ind.internet = false; }
+    indicadores();
+  }
+
+  // ---------- camera ----------
+  async function ligarCamera() {
+    video = $("q-video");
+    const id = localStorage.getItem("pf-camera");
+    const restr = { width: { ideal: 1280 }, height: { ideal: 720 } };
+    if (id) restr.deviceId = { exact: id }; else restr.facingMode = "user";
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ video: restr, audio: false }); }
+    catch (e) { if (id) { localStorage.removeItem("pf-camera"); stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }); } else throw e; }
+    video.srcObject = stream; await video.play();
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput");
+    const atual = stream.getVideoTracks()[0].getSettings().deviceId;
+    $("q-camera").innerHTML = devs.map((d, i) => `<option value="${d.deviceId}"${d.deviceId === atual ? " selected" : ""}>${d.label || "Câmera " + (i + 1)}</option>`).join("");
+    log(`Câmera ${video.videoWidth}x${video.videoHeight}, motor ${PF.motor()}`);
+  }
+
+  // ---------- catraca (Web Serial) ----------
+  let porta = null, escritor = null;
+  const codificar = new TextEncoder();
+  async function abrirPorta(p) {
+    await p.open({ baudRate: 9600, dataBits: 8, stopBits: 1, parity: "none", flowControl: "none" });
+    porta = p; escritor = p.writable.getWriter(); ind.catraca = true; indicadores(); log("Catraca conectada (9600 8N1).");
+    lerPorta(p);
+  }
+  async function lerPorta(p) {
+    const dec = new TextDecoder(); let buf = ""; const rd = p.readable.getReader();
+    try {
+      for (;;) {
+        const { value, done } = await rd.read(); if (done) break;
+        buf += dec.decode(value);
+        let i; while ((i = buf.indexOf("\r")) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (l) log("catraca: " + l); }
+      }
+    } catch (e) { log("Leitura da catraca parou: " + e.message); } finally { try { rd.releaseLock(); } catch (e) { /* */ } }
+  }
+  async function reabrirCatraca() {
+    if (!navigator.serial) { log("Este navegador não tem Web Serial. Use o Chrome."); return; }
+    try { const ps = await navigator.serial.getPorts(); if (ps.length) await abrirPorta(ps[0]); } catch (e) { log("Não abriu a catraca: " + e.message); }
+    navigator.serial.addEventListener("disconnect", () => { porta = null; escritor = null; ind.catraca = false; indicadores(); log("Catraca desconectada."); });
+  }
+  async function conectarCatraca() {
+    if (!navigator.serial) { log("Este navegador não tem Web Serial. Use o Chrome."); return; }
+    try { const p = await navigator.serial.requestPort(); await abrirPorta(p); } catch (e) { log("Não conectou: " + e.message); }
+  }
+  async function enviarCatraca(cmd) {
+    if (!escritor) return false;
+    try { await escritor.write(codificar.encode(cmd)); log("enviado: " + cmd.trim()); return true; } catch (e) { log("Erro ao enviar: " + e.message); return false; }
+  }
+  async function liberarCatraca(linha1, linha2) {
+    return enviarCatraca(`01;02;I;${cfg.tempo};${semAcento(linha1).slice(0, 16)};${semAcento(linha2).slice(0, 16)};\r`);
+  }
+
+  // ---------- registro de acessos (com fila se ficar sem internet) ----------
+  function fila() { try { return JSON.parse(localStorage.getItem("pf-fila-acessos") || "[]"); } catch (e) { return []; } }
+  function salvarFila(f) { localStorage.setItem("pf-fila-acessos", JSON.stringify(f.slice(-500))); }
+  async function logAcesso(reg) {
+    reg.criado_em = new Date().toISOString();
+    const { error } = await sb.from("acessos").insert(reg);
+    if (error) { const f = fila(); f.push(reg); salvarFila(f); ind.internet = false; indicadores(); }
+  }
+  async function descarregarFila() {
+    const f = fila(); if (!f.length || !sb) return;
+    const { error } = await sb.from("acessos").insert(f);
+    if (!error) { salvarFila([]); ind.internet = true; indicadores(); }
+  }
+
+  // ---------- laco principal ----------
+  async function laco() {
+    for (;;) {
+      try {
+        if (video && video.videoWidth) {
+          const r = await PF.detectar(video);
+          await quadro(r.face && r.face[0]);
+        }
+      } catch (e) { log("Erro no laço: " + e.message); await esperar(500); }
+      await esperar(modo === "idle" ? 60 : 30);
+    }
+  }
+  async function quadro(f) {
+    const larg = f ? (f.box[2] / video.videoWidth) * 100 : 0;
+    if (modo === "idle-salvando") return;
+    if (modo === "cadastro") return quadroCadastro(f, larg);
+    if (modo === "teste") return quadroTeste(f);
+    return quadroReconhecer(f, larg);
+  }
+
+  // ---------- reconhecimento ----------
+  async function quadroReconhecer(f, larg) {
+    if (Date.now() < bloqueioAte) return;
+    if (!f || !f.embedding) { janela = []; naoRec = 0; mostrar("neutro", "Olhe para a câmera", "Aproxime-se da catraca"); return; }
+    if (larg < 16) { janela = []; naoRec = 0; mostrar("neutro", "Aproxime-se um pouco", ""); return; }
+    if ((f.score || 0) < 0.7) return;
+    const r = PF.achar(f.embedding);
+    const ok = PF.reconhecido(r, cfg.limite, cfg.margem);
+    janela.push(ok ? r.cliente_id : 0); if (janela.length > 4) janela.shift();
+    mostrar("neutro", "Reconhecendo…", "");
+    const cont = {}; janela.forEach((id) => { if (id) cont[id] = (cont[id] || 0) + 1; });
+    const melhor = Object.entries(cont).sort((a, b) => b[1] - a[1])[0];
+    if (melhor && melhor[1] >= 3) { janela = []; naoRec = 0; await decidir(Number(melhor[0]), r.sim); return; }
+    if (!ok) { naoRec++; if (naoRec >= 8) { naoRec = 0; janela = []; await naoReconhecido(r); } } else naoRec = 0;
+  }
+
+  async function decidir(id, simv) {
+    const s = PF.status(id); const agora = Date.now();
+    if (!s) return;
+    if (ultimoPorCliente[id] && agora - ultimoPorCliente[id] < 8000) { bloqueioAte = agora + 1500; return; }
+    ultimoPorCliente[id] = agora;
+    const nome = primeiroNome(s.nome);
+    const vencido = s.situacao !== "em_dia";
+    let aviso = "";
+    if (s.vencimento) {
+      const d = diffDias(hojeStr(), String(s.vencimento).slice(0, 10));
+      if (d < 0) aviso = `Mensalidade vencida em ${fmtData(s.vencimento)}`;
+      else if (d <= 5) aviso = d === 0 ? "Sua mensalidade vence hoje" : `Sua mensalidade vence em ${d} dia${d === 1 ? "" : "s"}`;
+    }
+    if (vencido && cfg.bloquear) {
+      logAcesso({ cliente_id: id, resultado: "negado", motivo: "vencido", distancia: Math.round((1 - simv) * 1000) / 1000 });
+      resultado("bad", nome, "Procure a recepção", aviso, 4500);
+      return;
+    }
+    const enviado = await liberarCatraca(nome, cfg.bemvindo);
+    logAcesso({ cliente_id: id, resultado: "liberado", motivo: vencido ? "vencido" : enviado ? null : "sem_catraca", distancia: Math.round((1 - simv) * 1000) / 1000 });
+    resultado(vencido ? "warn" : "ok", `Bem-vindo, ${nome}`, vencido ? "Procure a recepção hoje" : "Bom treino!", aviso || (enviado ? "" : "Catraca desconectada"), 3500);
+  }
+
+  async function naoReconhecido(r) {
+    resultado("warn", "Não reconhecido", "Procure a recepção", "", 3500);
+    if (Date.now() - ultimoNaoRec > 15000) { ultimoNaoRec = Date.now(); logAcesso({ cliente_id: null, resultado: "nao_reconhecido", motivo: null, distancia: r.sim ? Math.round((1 - r.sim) * 1000) / 1000 : null }); }
+  }
+
+  async function liberarManual(quem) {
+    const enviado = await liberarCatraca("BEM VINDO", "");
+    logAcesso({ cliente_id: null, resultado: "manual", motivo: quem ? "liberado por " + quem : "liberado pela recepcao", distancia: null });
+    resultado("ok", "Liberado", "Pela recepção", "", 2500);
+    if (canal) canal.postMessage({ t: "liberado", ok: enviado });
+  }
+
+  // ---------- cadastro de rosto ----------
+  const AMOSTRAS = 5;
+  const INSTR = ["Olhe de frente", "Olhe de frente", "Vire um pouco o rosto para a esquerda", "Vire um pouco o rosto para a direita", "Olhe de frente de novo"];
+  function responder(m) { if (canal) canal.postMessage(m); }
+
+  function iniciarCadastro(cliente, consentimento) {
+    if (!consentimento) { responder({ t: "cadastro_erro", texto: "Falta o consentimento do cliente." }); return; }
+    cadastro = { cliente, amostras: [], ultimaEm: 0, inicio: Date.now() };
+    modo = "cadastro"; janela = []; bloqueioAte = 0;
+    pontos(0, AMOSTRAS);
+    mostrar("neutro", primeiroNome(cliente.nome), "Olhe para a câmera", "");
+    responder({ t: "progresso", texto: "Peça ao cliente para olhar para a câmera." });
+  }
+  function fimCadastro(ok, texto, extra) {
+    const c = cadastro; cadastro = null; teste = null; modo = "idle"; pontos(null);
+    resultado(ok ? "ok" : "bad", ok ? "Pronto!" : "Não foi possível", texto, "", 4500);
+    responder(Object.assign({ t: ok ? "cadastro_ok" : "cadastro_erro", texto, clienteId: c ? c.cliente.id : null }, extra || {}));
+  }
+
+  async function quadroCadastro(f, larg) {
+    const c = cadastro; if (!c) { modo = "idle"; return; }
+    if (Date.now() - c.inicio > 90000) return fimCadastro(false, "Tempo esgotado. Tente de novo.");
+    const nome = primeiroNome(c.cliente.nome);
+    if (!f || !f.embedding) { mostrar("neutro", nome, "Olhe para a câmera", `${c.amostras.length}/${AMOSTRAS}`); return; }
+    if (larg < 20) { mostrar("neutro", nome, "Aproxime-se um pouco", `${c.amostras.length}/${AMOSTRAS}`); return; }
+    if (larg > 62) { mostrar("neutro", nome, "Afaste-se um pouco", `${c.amostras.length}/${AMOSTRAS}`); return; }
+    if ((f.score || 0) < 0.75) return;
+    mostrar("neutro", nome, INSTR[c.amostras.length] || "", `${c.amostras.length}/${AMOSTRAS}`);
+    if (Date.now() - c.ultimaEm < 1800) return;
+    if (c.amostras.length) {
+      const s = PF.sim(c.amostras[0], f.embedding);
+      if (s < 0.45) { mostrar("warn", "Parece outra pessoa", "Só o cliente deve ficar na frente da câmera", ""); return; }
+    }
+    c.amostras.push(Array.from(f.embedding)); c.ultimaEm = Date.now();
+    pontos(c.amostras.length, AMOSTRAS);
+    responder({ t: "progresso", texto: `Amostra ${c.amostras.length} de ${AMOSTRAS}` });
+    if (c.amostras.length >= AMOSTRAS) await concluirCadastro();
+  }
+
+  async function concluirCadastro() {
+    const c = cadastro; modo = "idle-salvando";
+    mostrar("neutro", "Guardando…", "");
+    for (const a of c.amostras) {
+      const r = PF.achar(a, c.cliente.id);
+      if (r.cliente_id && r.sim >= cfg.limite) {
+        const s = PF.status(r.cliente_id) || { nome: "outro cliente", codigo: "?" };
+        return fimCadastro(false, `Este rosto parece com ${s.nome} (código ${s.codigo}). Confira antes de cadastrar.`);
+      }
+    }
+    const { error } = await sb.rpc("cadastrar_rosto", { p_cliente: c.cliente.id, p_amostras: c.amostras.map(PF.arredondar), p_modelo: PF.modelo, p_consentimento: true });
+    if (error) return fimCadastro(false, error.message);
+    try { await PF.sincronizar(sb); ind.rostos = PF.clientes(); indicadores(); } catch (e) { /* segue */ }
+    teste = { id: c.cliente.id, ate: Date.now() + 15000, ok: 0 };
+    modo = "teste"; pontos(null);
+    mostrar("neutro", "Cadastrado!", "Dê um passo para trás e olhe de novo", "Vamos testar o reconhecimento");
+    responder({ t: "progresso", texto: "Rosto guardado. Testando o reconhecimento…" });
+  }
+
+  async function quadroTeste(f) {
+    const t = teste; if (!t) { modo = "idle"; return; }
+    if (Date.now() > t.ate) return fimCadastro(true, "Guardado, mas o teste não reconheceu. Se preferir, refaça o cadastro.", { teste: false });
+    if (!f || !f.embedding || (f.box[2] / video.videoWidth) * 100 < 14) return;
+    const r = PF.achar(f.embedding);
+    if (r.cliente_id === t.id && PF.reconhecido(r, cfg.limite, cfg.margem)) { t.ok++; if (t.ok >= 2) fimCadastro(true, "Teste confirmado: o rosto foi reconhecido.", { teste: true }); } else t.ok = 0;
+  }
+
+  // ---------- mensagens da tela da recepcao ----------
+  async function aoReceberCanal(ev) {
+    const m = ev.data; if (!m || !m.t) return;
+    if (m.t === "ping") responder({ t: "pong", catraca: ind.catraca, rostos: PF.clientes(), ocupado: modo !== "idle" });
+    else if (m.t === "cadastrar") { if (modo !== "idle") responder({ t: "cadastro_erro", texto: "O quiosque está ocupado. Tente em instantes." }); else iniciarCadastro(m.cliente, m.consentimento === true); }
+    else if (m.t === "cancelar") { if (cadastro || teste) fimCadastro(false, "Cadastro cancelado."); }
+    else if (m.t === "liberar") liberarManual(m.quem);
+    else if (m.t === "sincronizar") { try { await PF.sincronizar(sb); ind.rostos = PF.clientes(); indicadores(); } catch (e) { /* */ } }
+  }
+
+  // ---------- painel da recepcao ----------
+  function ligarPainel() {
+    $("q-engrenagem").addEventListener("click", () => { $("q-painel").hidden = !$("q-painel").hidden; });
+    $("q-b-fechar").addEventListener("click", () => { $("q-painel").hidden = true; });
+    $("q-b-catraca").addEventListener("click", conectarCatraca);
+    $("q-b-teste-catraca").addEventListener("click", () => liberarManual("teste"));
+    $("q-b-sync").addEventListener("click", async () => { try { const r = await PF.sincronizar(sb); ind.rostos = PF.clientes(); indicadores(); log(`Sincronizado: ${r.total} rostos`); } catch (e) { log("Falha: " + e.message); } });
+    $("q-b-tela").addEventListener("click", () => { const el = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else el.requestFullscreen().catch(() => {}); });
+    $("q-camera").addEventListener("change", async () => { localStorage.setItem("pf-camera", $("q-camera").value); try { video.srcObject.getTracks().forEach((t) => t.stop()); await ligarCamera(); } catch (e) { log("Câmera: " + e.message); } });
+  }
+
+  document.addEventListener("DOMContentLoaded", iniciar);
+})();

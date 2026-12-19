@@ -34,15 +34,22 @@
       <button data-aba="caixa">Caixa</button>
       <button data-aba="despesas">Despesas</button>
       <button data-aba="produtos">Produtos</button>
+      <button data-aba="rostos">Rostos</button>
       <button data-aba="painel" data-admin>Painel</button>
     </nav>
     <div class="topo-dir">
+      <button id="btn-quiosque" class="btn fantasma pequeno" title="Abrir a tela da catraca (monitor da webcam)">Quiosque</button>
+      <button id="btn-liberar" class="btn pequeno" title="Liberar a catraca agora">Liberar catraca</button>
       <span id="pill-caixa" class="pill"></span>
       <span id="quem" class="muted"></span>
       <button id="btn-sair" class="btn fantasma pequeno">Sair</button>
     </div>
   </header>
 
+  <div id="faixa-rosto" class="aviso faixa-rosto" hidden>
+    <span id="faixa-rosto-texto"></span>
+    <button id="btn-cancelar-rosto" class="btn fantasma pequeno">Cancelar</button>
+  </div>
   <main>
     <!-- BALCAO -->
     <section id="aba-balcao" class="aba">
@@ -74,6 +81,14 @@
             <div class="info-linha">
               <div><small>Vencimento</small><strong id="c-venc"></strong></div>
               <div><small>Último plano</small><strong id="c-plano"></strong></div>
+            </div>
+
+            <div class="rosto-linha">
+              <span id="c-rosto-txt" class="muted"></span>
+              <span class="acoes">
+                <button id="btn-rosto" class="btn mini primario" type="button">Cadastrar rosto</button>
+                <button id="btn-apagar-rosto" class="btn mini" type="button" hidden>Apagar rosto</button>
+              </span>
             </div>
 
             <label>Plano
@@ -133,6 +148,21 @@
             <p id="v-msg" class="msg" hidden></p>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- ROSTOS -->
+    <section id="aba-rostos" class="aba" hidden>
+      <div class="painel-topo"><h2>Rostos da catraca</h2></div>
+      <div class="cartoes">
+        <div class="kpi destaque"><small>Clientes com rosto cadastrado</small><strong id="r-com"></strong></div>
+        <div class="kpi"><small>Faltam cadastrar (em dia ou venceram há até 90 dias)</small><strong id="r-faltam"></strong></div>
+      </div>
+      <div class="cartao">
+        <h3>Quem falta cadastrar</h3>
+        <div class="busca"><input id="r-busca" type="search" placeholder="Buscar pelo nome" autocomplete="off"></div>
+        <ul id="r-lista" class="hist" style="margin-top:12px"></ul>
+        <p class="muted nota">Para cadastrar, o cliente fica na frente da webcam da catraca. A tela do quiosque precisa estar aberta (botão Quiosque, no topo).</p>
       </div>
     </section>
 

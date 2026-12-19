@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Power Fitness - Catraca</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="quiosque.css">
+</head>
+<body class="quiosque">
+
+<section id="q-login" class="login" hidden>
+  <form id="q-form-login" class="login-card">
+    <div class="marca grande"><span>POWER <b>FITNESS</b></span></div>
+    <p class="muted">Entre com o usuário da recepção</p>
+    <label>E-mail<input id="q-email" type="email" required autocomplete="username"></label>
+    <label>Senha<input id="q-senha" type="password" required autocomplete="current-password"></label>
+    <button class="btn primario grande" type="submit">Entrar</button>
+    <p id="q-login-erro" class="erro" hidden></p>
+  </form>
+</section>
+
+<main id="q" hidden>
+  <div class="palco">
+    <video id="q-video" playsinline muted></video>
+    <div class="guia"></div>
+    <div id="q-pontos" class="pontos" hidden></div>
+    <div id="q-faixa" class="faixa neutro">
+      <div id="q-m1" class="m1">Carregando…</div>
+      <div id="q-m2" class="m2"></div>
+      <div id="q-m3" class="m3"></div>
+    </div>
+  </div>
+  <footer class="rodape">
+    <span class="lgpd">Seu rosto não é fotografado nem guardado como imagem: guardamos apenas um código numérico para liberar a catraca.</span>
+    <span id="q-ind" class="ind"></span>
+    <button id="q-engrenagem" class="engrenagem" title="Opções da recepção">⚙</button>
+  </footer>
+
+  <aside id="q-painel" class="painel-q" hidden>
+    <h3>Opções da recepção</h3>
+    <div class="linha-q">
+      <button id="q-b-catraca" class="btn primario">Conectar catraca</button>
+      <button id="q-b-teste-catraca" class="btn">Liberar catraca (teste)</button>
+    </div>
+    <label>Câmera<select id="q-camera"></select></label>
+    <div class="linha-q">
+      <button id="q-b-sync" class="btn">Sincronizar rostos</button>
+      <button id="q-b-tela" class="btn">Tela cheia</button>
+      <button id="q-b-fechar" class="btn fantasma">Fechar</button>
+    </div>
+    <pre id="q-log" class="log-q"></pre>
+  </aside>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/human/dist/human.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="rostos.js"></script>
+<script src="quiosque.js"></script>
+</body>
+</html>

@@ -151,3 +151,6 @@ dialog h3{margin-top:0}
 .busca-linha{display:flex;gap:10px;align-items:stretch}
 .busca-linha input{flex:1}
 .busca-linha .btn{white-space:nowrap;font-size:17px;padding:0 20px}
+
+.rosto-linha{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px;padding:12px 14px;background:var(--s2);border-radius:14px;font-size:14px}
+.faixa-rosto{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0;border-radius:0}
