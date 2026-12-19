@@ -30,8 +30,10 @@
     <div class="marca"><img src="logo.png" alt="" onerror="this.remove()"><span>POWER <b>FITNESS</b></span></div>
     <nav class="abas" id="abas">
       <button data-aba="balcao" class="ativa">Balcão</button>
+      <button data-aba="vender">Vender</button>
       <button data-aba="caixa">Caixa</button>
       <button data-aba="despesas">Despesas</button>
+      <button data-aba="produtos">Produtos</button>
       <button data-aba="painel" data-admin>Painel</button>
     </nav>
     <div class="topo-dir">
@@ -95,6 +97,51 @@
           </div>
         </div>
       </div>
+    </section>
+
+
+    <!-- VENDER PRODUTOS -->
+    <section id="aba-vender" class="aba" hidden>
+      <div id="aviso-caixa-v" class="aviso" hidden>
+        O caixa está fechado. Para vender, <a href="#" data-ir="caixa">abra o caixa</a>.
+      </div>
+      <div class="grade-balcao">
+        <div class="col">
+          <div class="busca"><input id="v-busca" type="search" placeholder="Buscar produto" autocomplete="off"></div>
+          <div id="v-grade" class="grade-prod"></div>
+          <p id="v-vazio" class="muted centro" hidden>Nenhum produto cadastrado. Peça ao dono para cadastrar na aba Produtos.</p>
+        </div>
+        <div class="col">
+          <div class="cartao">
+            <h3>Venda</h3>
+            <ul id="v-itens" class="hist"></ul>
+            <div class="linha-total forte"><span>Total</span><b id="v-total">R$ 0,00</b></div>
+            <div class="rotulo">Forma de pagamento</div>
+            <div class="formas" id="v-formas">
+              <button type="button" data-forma="dinheiro">Dinheiro</button>
+              <button type="button" data-forma="pix">Pix</button>
+              <button type="button" data-forma="debito">Débito</button>
+              <button type="button" data-forma="credito">Crédito</button>
+            </div>
+            <div id="v-troco-box" hidden>
+              <label>Cliente pagou (R$)<input id="v-recebido" type="text" inputmode="decimal" placeholder="0,00"></label>
+              <p id="v-troco" class="previa"></p>
+            </div>
+            <button id="btn-vender" class="btn primario grande" disabled>Finalizar venda</button>
+            <button id="btn-limpar" class="btn fantasma" style="width:100%;margin-top:10px">Limpar</button>
+            <p id="v-msg" class="msg" hidden></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PRODUTOS / ESTOQUE -->
+    <section id="aba-produtos" class="aba" hidden>
+      <div class="painel-topo">
+        <h2>Produtos e estoque</h2>
+        <button id="btn-novo-prod" class="btn primario" data-admin>+ Novo produto</button>
+      </div>
+      <div class="cartao"><ul id="p-lista" class="hist"></ul></div>
     </section>
 
     <!-- CAIXA -->
@@ -206,9 +253,26 @@
         <div class="kpi"><small>Venceram entre 31 e 90 dias</small><strong id="p-v90"></strong></div>
         <div class="kpi"><small>Despesas a pagar</small><strong id="p-apagar"></strong></div>
       </div>
+      <div class="cartoes">
+        <div class="kpi"><small>Vendas de produtos no mês</small><strong id="p-vprod"></strong></div>
+        <div class="kpi"><small>Lucro bruto dos produtos</small><strong id="p-lprod"></strong></div>
+        <div class="kpi"><small>Produtos com estoque baixo</small><strong id="p-baixo"></strong></div>
+      </div>
     </section>
   </main>
 </div>
+
+<dialog id="modal">
+  <form id="modal-form">
+    <h3 id="modal-titulo"></h3>
+    <div id="modal-campos"></div>
+    <p id="modal-erro" class="erro" hidden></p>
+    <div class="modal-botoes">
+      <button type="button" class="btn fantasma" id="modal-cancelar">Cancelar</button>
+      <button type="submit" class="btn primario" id="modal-ok">Salvar</button>
+    </div>
+  </form>
+</dialog>
 
 <div id="toast" class="toast" hidden></div>
 

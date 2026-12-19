@@ -125,3 +125,25 @@ p.erro{padding:10px 12px;border-radius:10px;margin:12px 0 0}
   .abas{order:3;width:100%;margin:0;overflow-x:auto}
   main{padding:14px}
 }
+
+/* produtos e vendas */
+.grade-prod{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:12px}
+.prod{background:var(--s1);border:2px solid var(--borda);border-radius:16px;padding:16px 12px;text-align:center;cursor:pointer;color:var(--texto);font:600 16px Inter}
+.prod:hover{border-color:var(--verde)}
+.prod .p-nome{display:block;min-height:40px}
+.prod .p-preco{display:block;font:800 26px "Barlow Condensed",sans-serif;color:var(--verde);margin-top:6px}
+.prod .p-est{display:block;font-size:12px;color:var(--mudo);margin-top:4px}
+.prod .p-est.baixo{color:#FF9A9A}
+.qtd{display:inline-flex;align-items:center;gap:8px}
+.qtd button{width:34px;height:34px;border-radius:10px;border:1px solid var(--borda);background:var(--s2);color:var(--texto);font:700 18px Inter;cursor:pointer}
+.qtd b{min-width:24px;text-align:center}
+.tag{display:inline-block;font:700 12px Inter;padding:3px 8px;border-radius:999px;background:var(--s2);color:var(--mudo);margin-left:6px}
+.tag.baixo{background:var(--verm-fundo);color:#FF9A9A}
+.acoes{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.btn.mini{padding:6px 12px;font-size:13px}
+
+/* janela de dialogo */
+dialog{background:var(--s1);color:var(--texto);border:1px solid var(--verde);border-radius:18px;padding:24px;width:min(440px,92vw)}
+dialog::backdrop{background:#000b}
+dialog h3{margin-top:0}
+.modal-botoes{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
