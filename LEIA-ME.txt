@@ -75,9 +75,9 @@ Chrome separado do da recepcao.
 1) Crie um usuario so para o quiosque (Supabase > Authentication > Users > Add user,
    marque "Auto Confirm User"), por exemplo quiosque@seudominio.com + uma senha forte.
    Depois no SQL Editor (troque o e-mail):
-     insert into public.perfis (id, nome, papel)
+     insert into public.perfis (user_id, nome, papel)
      select id, 'Quiosque', 'recepcao' from auth.users where email = 'quiosque@seudominio.com'
-     on conflict (id) do update set papel = 'recepcao';
+     on conflict (user_id) do update set papel = 'recepcao';
    (papel "recepcao" porque o quiosque precisa gravar o cadastro de rosto)
 
 2) Edite o arquivo ABRIR-QUIOSQUE.bat (Bloco de Notas): coloque o endereco da Vercel
