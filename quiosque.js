@@ -22,7 +22,7 @@
   let ultimoNaoRec = 0;
   let cadastro = null, teste = null;
   const cfg = { limite: 0.6, margem: 0.05, bloquear: false, tempo: 10, bemvindo: "SEJA BEM VINDO", vencido: "PROCURE A RECEPCAO" };
-  let canal = null;
+  let ultimaCmd = 0, lendoCmd = false;
   const ind = { rostos: "…", catraca: false, internet: true };
 
   // ---------- tela ----------
@@ -61,7 +61,6 @@
     $("q-login").hidden = true; $("q").hidden = false;
     ligarPainel(); indicadores();
     try { if (navigator.wakeLock) navigator.wakeLock.request("screen").catch(() => {}); } catch (e) { /* ignorar */ }
-    try { canal = new BroadcastChannel("pf-quiosque"); canal.onmessage = aoReceberCanal; } catch (e) { log("Sem comunicação com a tela da recepção."); }
 
     mostrar("neutro", "Carregando…", "Preparando o reconhecimento");
     try { await PF.carregar((t) => mostrar("neutro", "Carregando…", t)); }
@@ -74,6 +73,8 @@
     await ligarCamera();
     await reabrirCatraca();
     mostrar("neutro", "Olhe para a câmera", "Aproxime-se da catraca");
+    try { const { data: ult } = await sb.from("quiosque_msgs").select("id").eq("de", "app").order("id", { ascending: false }).limit(1); ultimaCmd = ult && ult[0] ? ult[0].id : 0; } catch (e) { /* segue */ }
+    setInterval(lerComandos, 1500);
     laco();
     setInterval(rotina, 60000);
     setInterval(() => descarregarFila(), 30000);
@@ -236,13 +237,16 @@
     const enviado = await liberarCatraca("BEM VINDO", "");
     logAcesso({ cliente_id: null, resultado: "manual", motivo: quem ? "liberado por " + quem : "liberado pela recepcao", distancia: null });
     resultado("ok", "Liberado", "Pela recepção", "", 2500);
-    if (canal) canal.postMessage({ t: "liberado", ok: enviado });
+    responder({ t: "liberado", ok: enviado });
   }
 
   // ---------- cadastro de rosto ----------
   const AMOSTRAS = 5;
   const INSTR = ["Olhe de frente", "Olhe de frente", "Vire um pouco o rosto para a esquerda", "Vire um pouco o rosto para a direita", "Olhe de frente de novo"];
-  function responder(m) { if (canal) canal.postMessage(m); }
+  function responder(m) {
+    const { t, ...dados } = m;
+    sb.from("quiosque_msgs").insert({ de: "quiosque", tipo: t, dados }).then(({ error }) => { if (error) log("Não enviou mensagem à recepção: " + error.message); });
+  }
 
   function iniciarCadastro(cliente, consentimento) {
     if (!consentimento) { responder({ t: "cadastro_erro", texto: "Falta o consentimento do cliente." }); return; }
@@ -305,10 +309,22 @@
     if (r.cliente_id === t.id && PF.reconhecido(r, cfg.limite, cfg.margem)) { t.ok++; if (t.ok >= 2) fimCadastro(true, "Teste confirmado: o rosto foi reconhecido.", { teste: true }); } else t.ok = 0;
   }
 
-  // ---------- mensagens da tela da recepcao ----------
+  // ---------- mensagens da tela da recepcao (pelo banco) ----------
+  async function lerComandos() {
+    if (lendoCmd) return; lendoCmd = true;
+    try {
+      const { data, error } = await sb.from("quiosque_msgs").select("id,tipo,dados,criado_em").eq("de", "app").gt("id", ultimaCmd).order("id");
+      if (error) { ind.internet = false; indicadores(); return; }
+      for (const m of data || []) {
+        ultimaCmd = m.id;
+        if (Date.now() - new Date(m.criado_em).getTime() > 60000) continue;   // comando velho, ignora
+        await aoReceberCanal({ data: Object.assign({ t: m.tipo }, m.dados || {}) });
+      }
+    } catch (e) { /* tenta de novo no proximo ciclo */ } finally { lendoCmd = false; }
+  }
   async function aoReceberCanal(ev) {
     const m = ev.data; if (!m || !m.t) return;
-    if (m.t === "ping") responder({ t: "pong", catraca: ind.catraca, rostos: PF.clientes(), ocupado: modo !== "idle" });
+    if (m.t === "ping") responder({ t: "pong", ref: m.ref, catraca: ind.catraca, rostos: PF.clientes(), ocupado: modo !== "idle" });
     else if (m.t === "cadastrar") { if (modo !== "idle") responder({ t: "cadastro_erro", texto: "O quiosque está ocupado. Tente em instantes." }); else iniciarCadastro(m.cliente, m.consentimento === true); }
     else if (m.t === "cancelar") { if (cadastro || teste) fimCadastro(false, "Cadastro cancelado."); }
     else if (m.t === "liberar") liberarManual(m.quem);

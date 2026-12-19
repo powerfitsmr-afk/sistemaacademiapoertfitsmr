@@ -63,3 +63,38 @@ QUIOSQUE (monitor da webcam / catraca)
 - Enquanto "bloquear_vencidos" estiver false (tabela config), a catraca libera quem for reconhecido
   e o sistema so registra se estava vencido. Para bloquear vencidos:
   update public.config set valor = 'true' where chave = 'bloquear_vencidos';
+
+
+=====================================================================
+QUIOSQUE ABRINDO SOZINHO NA 2a TELA (ao ligar o PC)
+=====================================================================
+Rode antes o arquivo academia_schema_v8_quiosque_msgs.sql (depois do v7).
+Agora o quiosque conversa com o sistema pelo banco, entao ele pode rodar num
+Chrome separado do da recepcao.
+
+1) Crie um usuario so para o quiosque (Supabase > Authentication > Users > Add user,
+   marque "Auto Confirm User"), por exemplo quiosque@seudominio.com + uma senha forte.
+   Depois no SQL Editor (troque o e-mail):
+     insert into public.perfis (id, nome, papel)
+     select id, 'Quiosque', 'recepcao' from auth.users where email = 'quiosque@seudominio.com'
+     on conflict (id) do update set papel = 'recepcao';
+   (papel "recepcao" porque o quiosque precisa gravar o cadastro de rosto)
+
+2) Edite o arquivo ABRIR-QUIOSQUE.bat (Bloco de Notas): coloque o endereco da Vercel
+   e, se precisar, a posicao do monitor 2 (1920 = monitor 2 a direita; -1920 = a esquerda).
+
+3) Teste: de dois cliques no .bat. O quiosque abre em tela cheia no monitor 2.
+   Na PRIMEIRA vez (so uma): entre com o usuario do quiosque, aperte o botao de
+   engrenagem, escolha a webcam e clique em "Conectar catraca" (COM2). O Chrome guarda
+   essas escolhas neste perfil; nas proximas vezes ele abre sozinho e reconectando.
+
+4) Para abrir ao ligar o PC: aperte Windows+R, digite  shell:startup  e de Enter.
+   Copie o ABRIR-QUIOSQUE.bat para essa pasta (ou um atalho dele).
+   Reinicie o PC para testar.
+
+Observacoes:
+- Se o monitor 2 abrir no lugar errado, mude POSICAO_X no .bat.
+- Para sair do quiosque no PC: Alt+F4 (ele reabre em 5 s). Para fechar de vez, feche
+  a janela preta do .bat na barra de tarefas.
+- Mantenha o Windows sem suspender: Configuracoes > Sistema > Energia > "Nunca" suspender.
+- Programas antigos que usam a COM2 (Teknew) devem ficar fechados.

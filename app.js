@@ -39,8 +39,8 @@
   let cliente = null;        // cliente selecionado no balcao
   let formaPag = null;
   let formaDesp = "dinheiro";
-  let canal = null;          // conversa com a tela do quiosque
-  let pongResolve = null;
+  let pongResolve = null, pongRef = null;   // conversa com o quiosque (pelo banco)
+  let ultimaMsgQuiosque = null, pollQuiosque = null, pollAte = 0, lendoQ = false;
   let produtos = [];
   let carrinho = new Map();  // produto_id -> quantidade
   let formaVenda = null;
@@ -128,12 +128,11 @@
     $("d-apagar").addEventListener("click", pagarDespesa);
 
     // rostos e quiosque
-    try { canal = new BroadcastChannel("pf-quiosque"); canal.onmessage = aoReceberQuiosque; } catch (e) { canal = null; }
     $("btn-quiosque").addEventListener("click", () => window.open("quiosque.html", "pf-quiosque", "popup,width=1280,height=800"));
     $("btn-liberar").addEventListener("click", liberarCatraca);
     $("btn-rosto").addEventListener("click", () => cliente && iniciarCadastroRosto(cliente.id, cliente.nome));
     $("btn-apagar-rosto").addEventListener("click", apagarRosto);
-    $("btn-cancelar-rosto").addEventListener("click", () => { if (canal) canal.postMessage({ t: "cancelar" }); $("faixa-rosto").hidden = true; });
+    $("btn-cancelar-rosto").addEventListener("click", () => { enviarQuiosque("cancelar").catch(() => {}); $("faixa-rosto").hidden = true; });
     $("r-busca").addEventListener("input", () => { clearTimeout(timerBusca); timerBusca = setTimeout(carregarRostos, 250); });
     $("r-lista").addEventListener("click", (e) => { const b = e.target.closest("button[data-rosto]"); if (b) iniciarCadastroRosto(Number(b.dataset.rosto), b.dataset.nome); });
 
@@ -622,36 +621,60 @@
   }
 
   // ---------- rostos (cadastro na webcam do quiosque) ----------
+  // mensagens entre o app e o quiosque passam pela tabela quiosque_msgs
+  async function enviarQuiosque(tipo, dados) {
+    const { error } = await sb.from("quiosque_msgs").insert({ de: "app", tipo, dados: dados || {} });
+    if (error) throw error;
+  }
+  async function lerQuiosque() {
+    if (lendoQ) return; lendoQ = true;
+    try {
+      if (ultimaMsgQuiosque == null) {
+        const { data } = await sb.from("quiosque_msgs").select("id").eq("de", "quiosque").order("id", { ascending: false }).limit(1);
+        ultimaMsgQuiosque = data && data[0] ? data[0].id : 0;
+      }
+      const { data } = await sb.from("quiosque_msgs").select("id,tipo,dados").eq("de", "quiosque").gt("id", ultimaMsgQuiosque).order("id");
+      for (const m of data || []) { ultimaMsgQuiosque = m.id; aoReceberQuiosque({ data: Object.assign({ t: m.tipo }, m.dados || {}) }); }
+    } catch (e) { /* tenta de novo */ } finally { lendoQ = false; }
+  }
+  function escutarQuiosque(segundos) {
+    pollAte = Math.max(pollAte, Date.now() + segundos * 1000);
+    if (pollQuiosque) return;
+    lerQuiosque();
+    pollQuiosque = setInterval(() => { if (Date.now() > pollAte) { clearInterval(pollQuiosque); pollQuiosque = null; return; } lerQuiosque(); }, 1000);
+  }
   function aoReceberQuiosque(ev) {
     const m = ev.data; if (!m || !m.t) return;
-    if (m.t === "pong" && pongResolve) { pongResolve(m); pongResolve = null; }
+    if (m.t === "pong") { if (pongResolve && m.ref === pongRef) { pongResolve(m); pongResolve = null; } }
     else if (m.t === "progresso") { $("faixa-rosto-texto").textContent = m.texto; }
     else if (m.t === "cadastro_ok") {
-      $("faixa-rosto").hidden = true;
+      $("faixa-rosto").hidden = true; pollAte = 0;
       toast(m.teste === false ? "Rosto guardado, mas o teste não reconheceu. Se quiser, refaça." : "Rosto cadastrado e testado com sucesso!", m.teste === false);
       if (cliente) atualizarLinhaRosto(cliente.id);
       if (!$("aba-rostos").hidden) carregarRostos();
-    } else if (m.t === "cadastro_erro") { $("faixa-rosto").hidden = true; toast(m.texto || "Não foi possível cadastrar o rosto.", true); }
+    } else if (m.t === "cadastro_erro") { $("faixa-rosto").hidden = true; pollAte = 0; toast(m.texto || "Não foi possível cadastrar o rosto.", true); }
     else if (m.t === "liberado") toast(m.ok ? "Catraca liberada" : "Quiosque sem catraca conectada. Conecte em ⚙ no quiosque.", !m.ok);
   }
   function pingQuiosque() {
     return new Promise((res) => {
-      if (!canal) return res(null);
-      const t = setTimeout(() => { pongResolve = null; res(null); }, 1300);
+      pongRef = Math.random().toString(36).slice(2);
+      const t = setTimeout(() => { pongResolve = null; res(null); }, 6000);
       pongResolve = (m) => { clearTimeout(t); res(m); };
-      canal.postMessage({ t: "ping" });
+      escutarQuiosque(8);
+      enviarQuiosque("ping", { ref: pongRef }).catch(() => { clearTimeout(t); pongResolve = null; res(null); });
     });
   }
   async function liberarCatraca() {
     const q = await pingQuiosque();
-    if (!q) { toast('Abra o quiosque (botão "Quiosque", no topo) para controlar a catraca.', true); return; }
+    if (!q) { toast("O quiosque não respondeu. Ele está ligado e aberto no monitor da catraca?", true); return; }
     if (!confirm("Liberar a catraca agora?")) return;
     const { data: u } = await sb.auth.getUser();
-    canal.postMessage({ t: "liberar", quem: u && u.user ? u.user.email : "" });
+    escutarQuiosque(10);
+    enviarQuiosque("liberar", { quem: u && u.user ? u.user.email : "" }).catch((e) => toast(msgErro(e), true));
   }
   async function iniciarCadastroRosto(id, nome) {
     const q = await pingQuiosque();
-    if (!q) { toast('Abra o quiosque (botão "Quiosque", no topo) e tente de novo.', true); return; }
+    if (!q) { toast("O quiosque não respondeu. Ele está ligado e aberto no monitor da catraca?", true); return; }
     if (q.ocupado) { toast("O quiosque está ocupado. Tente em instantes.", true); return; }
     const v = await pedir(`Rosto de ${nome}`, [{
       id: "ok", tipo: "select", valor: "",
@@ -661,7 +684,8 @@
     if (!v) return;
     $("faixa-rosto-texto").textContent = `Cadastrando o rosto de ${nome}: peça ao cliente para ficar na frente da webcam da catraca.`;
     $("faixa-rosto").hidden = false;
-    canal.postMessage({ t: "cadastrar", cliente: { id, nome }, consentimento: true });
+    escutarQuiosque(240);
+    enviarQuiosque("cadastrar", { cliente: { id, nome }, consentimento: true }).catch((e) => { $("faixa-rosto").hidden = true; toast(msgErro(e), true); });
   }
   async function atualizarLinhaRosto(id) {
     $("c-rosto-txt").textContent = "Rosto: verificando…";
@@ -677,7 +701,7 @@
     if (!cliente || !confirm(`Apagar o rosto de ${cliente.nome}? Ele precisará cadastrar de novo para usar a catraca.`)) return;
     const { error } = await sb.rpc("apagar_rosto", { p_cliente: cliente.id });
     if (error) { toast(msgErro(error), true); return; }
-    toast("Rosto apagado"); if (canal) canal.postMessage({ t: "sincronizar" }); atualizarLinhaRosto(cliente.id);
+    toast("Rosto apagado"); enviarQuiosque("sincronizar").catch(() => {}); atualizarLinhaRosto(cliente.id);
   }
   async function carregarRostos() {
     const q = $("r-busca").value.trim().replace(/[%_,()]/g, " ").trim();
