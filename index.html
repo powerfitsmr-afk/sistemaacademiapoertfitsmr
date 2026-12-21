@@ -345,10 +345,22 @@
 
 <div id="toast" class="toast" hidden></div>
 
+<!-- cadastro do rosto pela camera do aparelho (celular) -->
+<div id="cel" class="cel" hidden>
+  <video id="cel-video" playsinline muted></video>
+  <div class="cel-guia"></div>
+  <div id="cel-pontos" class="cel-pontos"></div>
+  <div class="cel-topo">
+    <button id="cel-virar" class="btn pequeno" type="button">Virar câmera</button>
+    <button id="cel-fechar" class="btn pequeno" type="button">Cancelar</button>
+  </div>
+  <div id="cel-faixa" class="cel-faixa neutro"><div id="cel-m1" class="m1"></div><div id="cel-m2" class="m2"></div></div>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script src="relatorios.js"></script>
 <script src="preview.js"></script>
+<script src="rosto-celular.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

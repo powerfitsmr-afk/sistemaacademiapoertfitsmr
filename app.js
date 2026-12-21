@@ -73,6 +73,7 @@
     }
     sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
     if (window.PFRel) PFRel.init({ sb, toast, msgErro });
+    if (window.PFCel) PFCel.iniciar({ sb, aviso: (t, erro) => toast(t, !!erro), aoFim: (id) => { if (cliente && cliente.id === id) atualizarLinhaRosto(id); if (!$("aba-rostos").hidden) carregarRostos(); } });
     ligarEventos();
     const { data } = await sb.auth.getSession();
     if (data && data.session) await entrar(data.session.user); else $("tela-login").hidden = false;
@@ -130,7 +131,7 @@
     $("d-apagar").addEventListener("click", pagarDespesa);
 
     // rostos e quiosque
-    $("btn-quiosque").addEventListener("click", () => window.open("quiosque.html", "pf-quiosque", "popup,width=1280,height=800"));
+    $("btn-quiosque").addEventListener("click", abrirQuiosque);
     $("btn-liberar").addEventListener("click", liberarCatraca);
     $("btn-rosto").addEventListener("click", () => cliente && iniciarCadastroRosto(cliente.id, cliente.nome));
     $("btn-apagar-rosto").addEventListener("click", apagarRosto);
@@ -682,19 +683,33 @@
     enviarQuiosque("liberar", { quem: u && u.user ? u.user.email : "" }).catch((e) => toast(msgErro(e), true));
   }
   async function iniciarCadastroRosto(id, nome) {
-    const q = await pingQuiosque();
-    if (!q) { toast("O quiosque não respondeu. Ele está ligado e aberto no monitor da catraca?", true); return; }
-    if (q.ocupado) { toast("O quiosque está ocupado. Tente em instantes.", true); return; }
+    // O cadastro do rosto e feito so pela camera do celular (a webcam da catraca so faz a leitura).
+    const celular = (navigator.maxTouchPoints || 0) > 0 && Math.min(screen.width, screen.height) < 900;
+    if (!celular) { toast("O rosto é cadastrado só pelo celular. Abra o sistema no Chrome do celular, busque o cliente e toque em Cadastrar rosto.", true); return; }
+    if (!window.PFCel) { toast("Falta atualizar os arquivos do sistema (rosto-celular.js).", true); return; }
     const v = await pedir(`Rosto de ${nome}`, [{
       id: "ok", tipo: "select", valor: "",
       label: "O cliente autoriza o uso do rosto para entrar na academia? Guardamos só um código numérico, sem foto, e ele pode pedir para apagar quando quiser.",
       opcoes: [["", "Escolha…"], ["sim", "Sim, o cliente autorizou"], ["nao", "Não autorizou"]],
-    }], "Começar", (x) => (x.ok !== "sim" ? "Só é possível cadastrar com a autorização do cliente." : ""));
+    }], "Abrir câmera", (x) => (x.ok !== "sim" ? "Só é possível cadastrar com a autorização do cliente." : ""));
     if (!v) return;
-    $("faixa-rosto-texto").textContent = `Cadastrando o rosto de ${nome}: peça ao cliente para ficar na frente da webcam da catraca.`;
-    $("faixa-rosto").hidden = false;
-    escutarQuiosque(240);
-    enviarQuiosque("cadastrar", { cliente: { id, nome }, consentimento: true }).catch((e) => { $("faixa-rosto").hidden = true; toast(msgErro(e), true); });
+    PFCel.abrir({ id, nome });
+  }
+  // Abre o quiosque da catraca no outro monitor, em tela cheia (precisa so de um clique).
+  async function abrirQuiosque() {
+    const nome = "pf-quiosque";
+    const w = window.open("quiosque.html?tela=cheia", nome, "popup,width=1280,height=800");
+    if (!w) { toast("O Chrome bloqueou a janela. Permita pop-ups para este site (ícone no endereço) e clique de novo.", true); return; }
+    try { w.focus(); } catch (e) { /* */ }
+    if (!window.getScreenDetails) { toast("Quiosque aberto. Arraste a janela para o monitor 2 e aperte F11.", false); return; }
+    try {
+      const d = await window.getScreenDetails();
+      const outra = d.screens.find((t) => t !== d.currentScreen);
+      if (!outra) { toast("Só encontrei 1 monitor. O quiosque abriu aqui; aperte F11 para tela cheia.", true); return; }
+      w.moveTo(outra.availLeft, outra.availTop); w.resizeTo(outra.availWidth, outra.availHeight);
+    } catch (e) {
+      toast("Quiosque aberto. Para ele ir sozinho ao monitor 2, permita \"Gerenciar janelas\" quando o Chrome perguntar. Por agora, arraste a janela e aperte F11.", false);
+    }
   }
   async function atualizarLinhaRosto(id) {
     $("c-rosto-txt").textContent = "Rosto: verificando…";

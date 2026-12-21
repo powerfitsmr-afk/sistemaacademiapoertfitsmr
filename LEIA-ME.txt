@@ -148,8 +148,12 @@ MODO AUTOMATICO + FLUIDEZ (leia uma vez)
 =====================================================================
 Preparacao UNICA (so na primeira vez, com o PC ligado):
  1) De dois cliques no ABRIR-QUIOSQUE.bat e entre com o usuario do quiosque.
- 2) No quiosque, aperte a engrenagem > "Conectar catraca" > escolha a COM2 > Conectar.
-    O Chrome guarda essa permissao: nas proximas vezes a catraca conecta sozinha.
+ 2) Se o Chrome perguntar sobre a CAMERA, clique em Permitir (ele lembra para sempre).
+    No quiosque, aperte a engrenagem > "Conectar catraca" > escolha a COM2 > Conectar.
+    A COM2 e uma porta da placa do PC (nao USB), entao o Chrome NAO guarda a escolha sozinho.
+    Por isso o ABRIR-QUIOSQUE.bat grava uma regra do Chrome (SerialAllowAllPortsForUrls) que libera
+    a catraca automaticamente. Se mesmo assim nao conectar, clique em qualquer lugar da tela do quiosque.
+    O ABRIR-QUIOSQUE.bat tambem desbloqueia os arquivos (acaba o aviso 'fornecedor desconhecido').
  3) Copie um ATALHO do INICIAR-COM-O-WINDOWS.bat para a pasta shell:startup.
 Depois disso, ao ligar o PC: o Windows abre o sistema -> espera 20 s -> abre a recepcao
 no monitor 1 e o quiosque no monitor 2, com camera ligada e catraca conectada.
@@ -171,3 +175,23 @@ Para ficar mais fluido:
  - Use a webcam numa porta USB da traseira do PC, sem hub.
  - No quiosque, o log (engrenagem) mostra "Desempenho: X ms por quadro". Ate ~250 ms e bom.
    Se passar de 500 ms, me avise o modelo do PC (processador/placa de video).
+
+(Atualizado) O ABRIR-QUIOSQUE.bat agora libera a camera sozinho para o endereco do sistema
+(politica do Chrome no seu usuario do Windows). O Chrome pode mostrar "Gerenciado pela sua
+organizacao" no menu: e normal. Se a camera nao abrir: aperte F11 no quiosque para sair da
+tela cheia e clique em Permitir no aviso da camera (icone no canto da barra de endereco).
+
+
+==================================================================
+USO MANUAL (sem abrir sozinho ao ligar o PC) + CADASTRO PELO CELULAR
+==================================================================
+1) Uma vez so, no PC da recepcao: dois cliques em CONFIGURAR-CHROME.bat e depois feche e abra o Chrome.
+2) Todo dia: abra o sistema no Chrome (monitor 1), entre com seu usuario e clique em "Quiosque" (canto
+   superior). O quiosque abre no monitor 2. Na primeira vez o Chrome pergunta se pode "Gerenciar janelas":
+   clique em Permitir. Se ele nao entrar em tela cheia sozinho, clique uma vez na tela do quiosque (ou F11).
+3) O quiosque usa o mesmo login da recepcao (mesma janela do Chrome), entao nao precisa entrar de novo.
+4) Cadastrar rosto pelo celular: abra o sistema no Chrome do celular, entre, busque o cliente, toque em
+   "Cadastrar rosto", confirme a autorizacao do cliente. A camera TRASEIRA abre sozinha (use "Virar camera" para a frontal).
+   A webcam da catraca so faz a leitura: o cadastro do rosto e feito apenas pelo celular.
+   Siga as instrucoes na tela (5 fotos rapidas, nada fica gravado). Permita a camera quando o celular pedir.
+   O cliente precisa estar com a internet do celular/wi-fi funcionando (usa o mesmo banco do sistema).

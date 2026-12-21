@@ -71,7 +71,11 @@
     try { const r = await PF.sincronizar(sb, (a, b) => mostrar("neutro", "Carregando…", `Baixando rostos ${a} de ${b}`)); log(`Rostos: ${r.total} (novos ${r.novos})`); }
     catch (e) { log("Falha ao baixar rostos: " + e.message); ind.internet = false; }
     ind.rostos = PF.clientes(); indicadores();
-    await ligarCamera();
+    try { await Promise.race([ligarCamera(), esperar(10000).then(() => { throw new Error("a câmera não respondeu"); })]); }
+    catch (e) {
+      log("Câmera: " + e.message + ". Se o Chrome perguntou, clique em Permitir (aperte F11 para ver o aviso).");
+      mostrar("warn", "Câmera indisponível", "Clique em Permitir no aviso do Chrome (F11 mostra a barra)");
+    }
     await reabrirCatraca();
     mostrar("neutro", "Olhe para a câmera", "Aproxime-se da catraca");
     try { const { data: ult } = await sb.from("quiosque_msgs").select("id").eq("de", "app").order("id", { ascending: false }).limit(1); ultimaCmd = ult && ult[0] ? ult[0].id : 0; } catch (e) { /* segue */ }
@@ -107,7 +111,13 @@
   }
 
   // ---------- camera ----------
+  let ligandoCamera = false;
   async function ligarCamera() {
+    if (ligandoCamera) return;
+    ligandoCamera = true;
+    try { await ligarCameraAgora(); } finally { ligandoCamera = false; }
+  }
+  async function ligarCameraAgora() {
     video = $("q-video");
     const id = localStorage.getItem("pf-camera");
     const restr = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } };
@@ -152,11 +162,18 @@
     if (porta || !navigator.serial) return;
     try {
       const ps = await navigator.serial.getPorts();
-      if (!ps.length) { if (ultimoErroCatraca !== "sem-permissao") { ultimoErroCatraca = "sem-permissao"; log("Catraca: falta escolher a porta uma vez (⚙ > Conectar catraca)."); } return; }
+      if (!ps.length) { if (ultimoErroCatraca !== "sem-permissao") { ultimoErroCatraca = "sem-permissao"; log("Catraca: nenhuma porta liberada. Clique em qualquer lugar da tela do quiosque para escolher a COM2 (ou ⚙ > Conectar catraca)."); armarCliqueCatraca(); } return; }
       await abrirPorta(ps[0]); ultimoErroCatraca = "";
     } catch (e) {
       if (ultimoErroCatraca !== e.message) { ultimoErroCatraca = e.message; log("Catraca: " + e.message + (/open|busy|access/i.test(e.message) ? " (feche o programa antigo que usa a COM2)" : "")); }
     }
+  }
+  // Se o Chrome nao liberou a porta sozinho, o primeiro clique/tecla na tela do quiosque abre a escolha da COM2.
+  let cliqueArmado = false;
+  function armarCliqueCatraca() {
+    if (cliqueArmado) return; cliqueArmado = true;
+    const h = () => { if (porta) { cliqueArmado = false; document.removeEventListener("pointerdown", h, true); document.removeEventListener("keydown", h, true); return; } conectarCatraca().then(() => { if (porta) { cliqueArmado = false; document.removeEventListener("pointerdown", h, true); document.removeEventListener("keydown", h, true); } }); };
+    document.addEventListener("pointerdown", h, true); document.addEventListener("keydown", h, true);
   }
   async function vigiar() {
     try {
@@ -169,6 +186,7 @@
     } catch (e) { /* tenta de novo */ }
   }
   async function conectarCatraca() {
+    if (porta) { log("A catraca já está conectada."); return; }
     if (!navigator.serial) { log("Este navegador não tem Web Serial. Use o Chrome."); return; }
     try { const p = await navigator.serial.requestPort(); await abrirPorta(p); } catch (e) { log("Não conectou: " + e.message); }
   }
@@ -426,7 +444,7 @@
   async function aoReceberCanal(ev) {
     const m = ev.data; if (!m || !m.t) return;
     if (m.t === "ping") responder({ t: "pong", ref: m.ref, catraca: ind.catraca, rostos: PF.clientes(), ocupado: modo !== "idle" });
-    else if (m.t === "cadastrar") { if (modo !== "idle") responder({ t: "cadastro_erro", texto: "O quiosque está ocupado. Tente em instantes." }); else iniciarCadastro(m.cliente, m.consentimento === true); }
+    else if (m.t === "cadastrar") { responder({ t: "cadastro_erro", texto: "O cadastro do rosto agora é feito só pelo celular." }); }
     else if (m.t === "cancelar") { if (cadastro || teste) fimCadastro(false, "Cadastro cancelado."); }
     else if (m.t === "liberar") liberarManual(m.quem);
     else if (m.t === "preview_pedir") { try { await iniciarPreview(m.id); } catch (e) { log("Prévia: " + e.message); fecharPreview(); } }
@@ -444,6 +462,13 @@
     $("q-b-sync").addEventListener("click", async () => { try { const r = await PF.sincronizar(sb); ind.rostos = PF.clientes(); indicadores(); log(`Sincronizado: ${r.total} rostos`); } catch (e) { log("Falha: " + e.message); } });
     $("q-b-tela").addEventListener("click", () => { const el = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else el.requestFullscreen().catch(() => {}); });
     $("q-camera").addEventListener("change", async () => { localStorage.setItem("pf-camera", $("q-camera").value); try { video.srcObject.getTracks().forEach((t) => t.stop()); await ligarCamera(); } catch (e) { log("Câmera: " + e.message); } });
+  }
+
+  // Aberto pelo botao "Quiosque" da recepcao: entra em tela cheia (tenta ja; senao, no primeiro clique/toque)
+  if (/[?&]tela=cheia/.test(location.search)) {
+    const cheia = () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); };
+    const h = () => { cheia(); if (document.fullscreenElement) document.removeEventListener("pointerdown", h, true); };
+    document.addEventListener("DOMContentLoaded", () => { cheia(); document.addEventListener("pointerdown", h, true); });
   }
 
   document.addEventListener("DOMContentLoaded", iniciar);

@@ -31,7 +31,7 @@
     });
     document.addEventListener("click", () => { if (!audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { /* */ } } if (audio && audio.state === "suspended") audio.resume(); }, { once: false });
     let pref = null; try { pref = localStorage.getItem("pf-dock"); } catch (e) { /* */ }
-    if (pref !== "off") abrir(false);
+    if (pref !== "off" && window.innerWidth >= 900) abrir(false);   // no celular a previa da catraca fica desligada
   }
 
   function parar() { fechar(false); }
