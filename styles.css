@@ -268,3 +268,18 @@ body.cel-aberto{overflow:hidden}
   #quem,#btn-dock,#dock{display:none!important}
   main{padding-left:12px;padding-right:12px}
 }
+.cel-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.cel-flash.on{animation:celflash .28s ease-out}
+@keyframes celflash{0%{opacity:.75}100%{opacity:0}}
+.cel-pontos{flex-wrap:wrap;padding:0 24px}
+.cel-pontos i{width:16px;height:16px}
+.avatar{width:64px;height:64px;border-radius:50%;object-fit:cover;border:2px solid var(--verde);flex:none;background:var(--s2)}
+.cliente-topo{gap:14px}
+.cliente-topo .cliente-nome{flex:1;min-width:0}
+@media (max-width:900px){
+  .cliente-topo{flex-wrap:wrap}
+  .cliente-topo .cliente-nome{flex:1 1 60%}
+  .cliente-topo h2{font-size:26px;line-height:1.1;margin:0 0 4px;word-break:break-word}
+  .cliente-topo .acoes{width:100%;justify-content:space-between}
+  .avatar{width:72px;height:72px}
+}

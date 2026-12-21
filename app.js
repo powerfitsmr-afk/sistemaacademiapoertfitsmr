@@ -73,7 +73,8 @@
     }
     sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
     if (window.PFRel) PFRel.init({ sb, toast, msgErro });
-    if (window.PFCel) PFCel.iniciar({ sb, aviso: (t, erro) => toast(t, !!erro), aoFim: (id) => { if (cliente && cliente.id === id) atualizarLinhaRosto(id); if (!$("aba-rostos").hidden) carregarRostos(); } });
+    if (window.PFDiag) PFDiag.iniciar({ sb });
+    if (window.PFCel) PFCel.iniciar({ sb, aviso: (t, erro) => toast(t, !!erro), aoSalvar: () => { enviarQuiosque("sincronizar").catch(() => {}); }, aoFim: (id) => { if (cliente && cliente.id === id) atualizarLinhaRosto(id); if (!$("aba-rostos").hidden) carregarRostos(); } });
     ligarEventos();
     const { data } = await sb.auth.getSession();
     if (data && data.session) await entrar(data.session.user); else $("tela-login").hidden = false;
@@ -252,6 +253,7 @@
     document.querySelectorAll("#resultados li").forEach((li) => li.classList.toggle("sel", Number(li.dataset.id) === id));
     atualizarBotaoReceber();
     atualizarLinhaRosto(id);
+    mostrarFoto(id);
 
     const [mat, pag] = await Promise.all([
       sb.from("matriculas").select("plano_id,valor,vencimento,planos(nome)").eq("cliente_id", id).order("vencimento", { ascending: false }).limit(1),
@@ -689,7 +691,7 @@
     if (!window.PFCel) { toast("Falta atualizar os arquivos do sistema (rosto-celular.js).", true); return; }
     const v = await pedir(`Rosto de ${nome}`, [{
       id: "ok", tipo: "select", valor: "",
-      label: "O cliente autoriza o uso do rosto para entrar na academia? Guardamos só um código numérico, sem foto, e ele pode pedir para apagar quando quiser.",
+      label: "O cliente autoriza o uso do rosto para entrar na academia? Guardamos um código numérico do rosto e uma foto de perfil, em área privada, e ele pode pedir para apagar quando quiser.",
       opcoes: [["", "Escolha…"], ["sim", "Sim, o cliente autorizou"], ["nao", "Não autorizou"]],
     }], "Abrir câmera", (x) => (x.ok !== "sim" ? "Só é possível cadastrar com a autorização do cliente." : ""));
     if (!v) return;
@@ -721,11 +723,23 @@
     $("btn-rosto").textContent = tem ? "Refazer rosto" : "Cadastrar rosto";
     $("btn-apagar-rosto").hidden = !tem;
   }
+  // foto de perfil (pasta privada do Supabase; link temporario de 1 hora)
+  async function mostrarFoto(id) {
+    const img = $("c-foto"); img.hidden = true; img.removeAttribute("src");
+    try {
+      const { data: c } = await sb.from("clientes").select("foto_em").eq("id", id).maybeSingle();
+      if (!c || !c.foto_em || !cliente || cliente.id !== id) return;
+      const { data, error } = await sb.storage.from("fotos-clientes").createSignedUrl(`${id}.jpg`, 3600);
+      if (error || !data || !cliente || cliente.id !== id) return;
+      img.src = data.signedUrl; img.hidden = false;
+    } catch (e) { /* sem foto */ }
+  }
   async function apagarRosto() {
-    if (!cliente || !confirm(`Apagar o rosto de ${cliente.nome}? Ele precisará cadastrar de novo para usar a catraca.`)) return;
+    if (!cliente || !confirm(`Apagar o rosto e a foto de ${cliente.nome}? Ele precisará cadastrar de novo para usar a catraca.`)) return;
     const { error } = await sb.rpc("apagar_rosto", { p_cliente: cliente.id });
     if (error) { toast(msgErro(error), true); return; }
-    toast("Rosto apagado"); enviarQuiosque("sincronizar").catch(() => {}); atualizarLinhaRosto(cliente.id);
+    sb.storage.from("fotos-clientes").remove([`${cliente.id}.jpg`]).catch(() => {}); $("c-foto").hidden = true;
+    toast("Rosto e foto apagados"); enviarQuiosque("sincronizar").catch(() => {}); atualizarLinhaRosto(cliente.id);
   }
   async function carregarRostos() {
     const q = $("r-busca").value.trim().replace(/[%_,()]/g, " ").trim();

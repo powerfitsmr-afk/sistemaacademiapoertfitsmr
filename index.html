@@ -74,7 +74,8 @@
           </div>
           <div id="cliente" class="cartao" hidden>
             <div class="cliente-topo">
-              <div>
+              <img id="c-foto" class="avatar" alt="" hidden>
+              <div class="cliente-nome">
                 <h2 id="c-nome"></h2>
                 <p class="muted">Código <b id="c-codigo"></b> · <span id="c-cpf"></span></p>
               </div>
@@ -164,7 +165,13 @@
         <h3>Quem falta cadastrar</h3>
         <div class="busca"><input id="r-busca" type="search" placeholder="Buscar pelo nome" autocomplete="off"></div>
         <ul id="r-lista" class="hist" style="margin-top:12px"></ul>
-        <p class="muted nota">Para cadastrar, o cliente fica na frente da webcam da catraca. A tela do quiosque precisa estar aberta (botão Quiosque, no topo).</p>
+        <p class="muted nota">O rosto é cadastrado só pelo celular: abra o sistema no Chrome do celular, busque o cliente e toque em Cadastrar rosto. A webcam da catraca só faz a leitura.</p>
+      </div>
+      <div class="cartao" data-admin>
+        <h3>Qualidade dos rostos</h3>
+        <p class="muted nota" style="margin-top:0">Mostra se algum cadastro está fraco e quais clientes diferentes se parecem demais para o computador. Serve para ajustar a precisão da catraca.</p>
+        <button id="r-analisar" class="btn" type="button">Analisar rostos cadastrados</button>
+        <div id="r-diag" style="margin-top:14px"></div>
       </div>
     </section>
 
@@ -349,6 +356,7 @@
 <div id="cel" class="cel" hidden>
   <video id="cel-video" playsinline muted></video>
   <div class="cel-guia"></div>
+  <div id="cel-flash" class="cel-flash"></div>
   <div id="cel-pontos" class="cel-pontos"></div>
   <div class="cel-topo">
     <button id="cel-virar" class="btn pequeno" type="button">Virar câmera</button>
@@ -361,6 +369,7 @@
 <script src="relatorios.js"></script>
 <script src="preview.js"></script>
 <script src="rosto-celular.js"></script>
+<script src="diag-rostos.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

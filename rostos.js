@@ -145,5 +145,35 @@
   };
   PF.reconhecido = (r, limite, margem) => !!(r.cliente_id && r.sim >= limite && r.sim - r.segundo >= margem);
 
+  // similaridade exata (sem corte) - usada no diagnostico
+  function simExata(a, b) {
+    const n = a.length; if (!n || n !== b.length) return 0;
+    let soma = 0; for (let i = 0; i < n; i++) { const d = a[i] - b[i]; soma += d * d; }
+    const dist = Math.round(100 * 25 * soma) / 100; if (dist === 0) return 1;
+    const norm = (1 - Math.sqrt(dist) / 100 - 0.2) / 0.6;
+    return Math.round(100 * Math.max(Math.min(norm, 1), 0)) / 100;
+  }
+  PF.simExata = simExata;
+  // Mede a qualidade dos cadastros: quanto cada cliente se parece com ele mesmo e quais clientes
+  // diferentes se parecem demais. Serve para escolher o limite de reconhecimento.
+  PF.diagnostico = function () {
+    const por = new Map();
+    for (const e of entradas) { if (!por.has(e.cliente_id)) por.set(e.cliente_id, []); por.get(e.cliente_id).push(e.emb); }
+    const ids = [...por.keys()];
+    const proprios = ids.map((id) => {
+      const v = por.get(id); let min = 1, soma = 0, c = 0;
+      for (let i = 0; i < v.length; i++) for (let j = i + 1; j < v.length; j++) { const s = simExata(v[i], v[j]); min = Math.min(min, s); soma += s; c++; }
+      return { id, n: v.length, min: c ? min : null, med: c ? soma / c : null };
+    });
+    const pares = [];
+    for (let i = 0; i < ids.length; i++) for (let k = i + 1; k < ids.length; k++) {
+      let melhor = 0;
+      for (const x of por.get(ids[i])) for (const y of por.get(ids[k])) { const s = simRapida(x, y); if (s > melhor) melhor = s; }
+      if (melhor > 0) pares.push({ a: ids[i], b: ids[k], sim: melhor });
+    }
+    pares.sort((p, q) => q.sim - p.sim);
+    return { clientes: ids.length, proprios, pares: pares.slice(0, 12), maiorEntreDiferentes: pares.length ? pares[0].sim : 0 };
+  };
+
   PF.arredondar = (emb) => Array.from(emb, (v) => Math.round(v * 10000) / 10000);
 })();

@@ -450,7 +450,7 @@
     else if (m.t === "preview_pedir") { try { await iniciarPreview(m.id); } catch (e) { log("Prévia: " + e.message); fecharPreview(); } }
     else if (m.t === "rtc_resposta") { if (pcPrev && m.id === prevId) { try { await pcPrev.setRemoteDescription({ type: "answer", sdp: m.sdp }); } catch (e) { log("Prévia: " + e.message); fecharPreview(); } } }
     else if (m.t === "preview_parar") { if (!m.id || m.id === prevId) fecharPreview(); }
-    else if (m.t === "sincronizar") { try { await PF.sincronizar(sb); ind.rostos = PF.clientes(); indicadores(); } catch (e) { /* */ } }
+    else if (m.t === "sincronizar") { try { const r = await PF.sincronizar(sb); ind.rostos = PF.clientes(); indicadores(); log(`Rostos atualizados: ${r.total} (novos ${r.novos}, apagados ${r.apagados})`); } catch (e) { /* */ } }
   }
 
   // ---------- painel da recepcao ----------
