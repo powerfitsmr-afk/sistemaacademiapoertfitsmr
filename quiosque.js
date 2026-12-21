@@ -77,6 +77,7 @@
     try { const { data: ult } = await sb.from("quiosque_msgs").select("id").eq("de", "app").order("id", { ascending: false }).limit(1); ultimaCmd = ult && ult[0] ? ult[0].id : 0; } catch (e) { /* segue */ }
     setInterval(lerComandos, 1500);
     laco();
+    setInterval(vigiar, 15000);
     setInterval(rotina, 60000);
     setInterval(() => descarregarFila(), 30000);
     window.addEventListener("online", () => { ind.internet = true; indicadores(); descarregarFila(); });
@@ -109,7 +110,7 @@
   async function ligarCamera() {
     video = $("q-video");
     const id = localStorage.getItem("pf-camera");
-    const restr = { width: { ideal: 1280 }, height: { ideal: 720 } };
+    const restr = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } };
     if (id) restr.deviceId = { exact: id }; else restr.facingMode = "user";
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({ video: restr, audio: false }); }
@@ -144,6 +145,28 @@
     if (!navigator.serial) { log("Este navegador não tem Web Serial. Use o Chrome."); return; }
     try { const ps = await navigator.serial.getPorts(); if (ps.length) await abrirPorta(ps[0]); } catch (e) { log("Não abriu a catraca: " + e.message); }
     navigator.serial.addEventListener("disconnect", () => { porta = null; escritor = null; ind.catraca = false; indicadores(); log("Catraca desconectada."); });
+    navigator.serial.addEventListener("connect", () => { setTimeout(tentarCatraca, 1500); });
+  }
+  // Tudo automatico: religa a catraca e a camera sozinho e recarrega a pagina se travar.
+  async function tentarCatraca() {
+    if (porta || !navigator.serial) return;
+    try {
+      const ps = await navigator.serial.getPorts();
+      if (!ps.length) { if (ultimoErroCatraca !== "sem-permissao") { ultimoErroCatraca = "sem-permissao"; log("Catraca: falta escolher a porta uma vez (⚙ > Conectar catraca)."); } return; }
+      await abrirPorta(ps[0]); ultimoErroCatraca = "";
+    } catch (e) {
+      if (ultimoErroCatraca !== e.message) { ultimoErroCatraca = e.message; log("Catraca: " + e.message + (/open|busy|access/i.test(e.message) ? " (feche o programa antigo que usa a COM2)" : "")); }
+    }
+  }
+  async function vigiar() {
+    try {
+      if (!ind.catraca && modo === "idle") await tentarCatraca();
+      const trilha = video && video.srcObject && video.srcObject.getVideoTracks()[0];
+      if (!trilha || trilha.readyState === "ended") { try { await ligarCamera(); log("Câmera religada."); } catch (e) { log("Câmera: " + e.message); } }
+      if (Date.now() - batimento > 120000) { log("Reconhecimento travou, recarregando…"); location.reload(); return; }
+      const h = new Date();
+      if (h.getHours() === 4 && h.getMinutes() >= 30 && modo === "idle" && Date.now() - iniciouEm > 3600000) location.reload();   // renovacao diaria
+    } catch (e) { /* tenta de novo */ }
   }
   async function conectarCatraca() {
     if (!navigator.serial) { log("Este navegador não tem Web Serial. Use o Chrome."); return; }
@@ -172,16 +195,34 @@
   }
 
   // ---------- laco principal ----------
+  // Reconhecimento em 2 etapas para nao travar a tela:
+  //  1) so procurar o rosto (leve), poucas vezes por segundo;
+  //  2) calcular a impressao numerica (pesado) so quando ha um rosto perto o bastante.
+  let rostoPerto = false, tempos = [], ultimoRelTempo = 0, batimento = Date.now(), iniciouEm = Date.now(), ultimoErroCatraca = "";
   async function laco() {
     for (;;) {
+      batimento = Date.now();
+      let espera = 120;
       try {
         if (video && video.videoWidth) {
-          const r = await PF.detectar(video);
-          enviarFace(r.face && r.face[0]);
-          await quadro(r.face && r.face[0]);
+          const t0 = performance.now();
+          const completo = modo !== "idle" || (rostoPerto && Date.now() >= bloqueioAte);
+          const r = await PF.detectar(video, completo);
+          const f = r.face && r.face[0];
+          rostoPerto = !!f && (f.box[2] / video.videoWidth) * 100 >= 14;
+          enviarFace(f);
+          await quadro(f);
+          const dt = performance.now() - t0;
+          tempos.push(dt); if (tempos.length > 40) tempos.shift();
+          if (Date.now() - ultimoRelTempo > 60000) {
+            ultimoRelTempo = Date.now();
+            const media = tempos.reduce((s, x) => s + x, 0) / tempos.length;
+            log(`Desempenho: ${Math.round(media)} ms por quadro, motor ${PF.motor()}`);
+          }
+          espera = modo !== "idle" ? 60 : rostoPerto ? 40 : 120;       // sem ninguem: ~8 quadros por segundo
         }
-      } catch (e) { log("Erro no laço: " + e.message); await esperar(500); }
-      await esperar(modo === "idle" ? 60 : 30);
+      } catch (e) { log("Erro no laço: " + e.message); espera = 500; }
+      await esperar(espera);
     }
   }
   async function quadro(f) {
@@ -195,8 +236,9 @@
   // ---------- reconhecimento ----------
   async function quadroReconhecer(f, larg) {
     if (Date.now() < bloqueioAte) return;
-    if (!f || !f.embedding) { janela = []; naoRec = 0; mostrar("neutro", "Olhe para a câmera", "Aproxime-se da catraca"); return; }
+    if (!f) { janela = []; naoRec = 0; mostrar("neutro", "Olhe para a câmera", "Aproxime-se da catraca"); return; }
     if (larg < 16) { janela = []; naoRec = 0; mostrar("neutro", "Aproxime-se um pouco", ""); return; }
+    if (!f.embedding || !f.embedding.length) { mostrar("neutro", "Reconhecendo…", ""); return; }   // 2a etapa ainda vai calcular
     if ((f.score || 0) < 0.7) return;
     const r = PF.achar(f.embedding);
     const ok = PF.reconhecido(r, cfg.limite, cfg.margem);
@@ -299,7 +341,7 @@
     });
     try {
       const p = sender.getParameters(); if (!p.encodings || !p.encodings.length) p.encodings = [{}];
-      p.encodings[0].maxBitrate = 800000; p.encodings[0].scaleResolutionDownBy = Math.max(1, (video.videoWidth || 1280) / 640);
+      p.encodings[0].maxBitrate = 600000; p.encodings[0].maxFramerate = 15; p.encodings[0].scaleResolutionDownBy = Math.max(1, (video.videoWidth || 1280) / 640);
       await sender.setParameters(p);
     } catch (e) { /* segue sem limitar */ }
     if (pcPrev !== pc) return;
@@ -325,7 +367,7 @@
     const c = cadastro; if (!c) { modo = "idle"; return; }
     if (Date.now() - c.inicio > 90000) return fimCadastro(false, "Tempo esgotado. Tente de novo.");
     const nome = primeiroNome(c.cliente.nome);
-    if (!f || !f.embedding) { mostrar("neutro", nome, "Olhe para a câmera", `${c.amostras.length}/${AMOSTRAS}`); return; }
+    if (!f || !f.embedding || !f.embedding.length) { mostrar("neutro", nome, "Olhe para a câmera", `${c.amostras.length}/${AMOSTRAS}`); return; }
     if (larg < 20) { mostrar("neutro", nome, "Aproxime-se um pouco", `${c.amostras.length}/${AMOSTRAS}`); return; }
     if (larg > 62) { mostrar("neutro", nome, "Afaste-se um pouco", `${c.amostras.length}/${AMOSTRAS}`); return; }
     if ((f.score || 0) < 0.75) return;
@@ -363,7 +405,7 @@
   async function quadroTeste(f) {
     const t = teste; if (!t) { modo = "idle"; return; }
     if (Date.now() > t.ate) return fimCadastro(true, "Guardado, mas o teste não reconheceu. Se preferir, refaça o cadastro.", { teste: false });
-    if (!f || !f.embedding || (f.box[2] / video.videoWidth) * 100 < 14) return;
+    if (!f || !f.embedding || !f.embedding.length || (f.box[2] / video.videoWidth) * 100 < 14) return;
     const r = PF.achar(f.embedding);
     if (r.cliente_id === t.id && PF.reconhecido(r, cfg.limite, cfg.margem)) { t.ok++; if (t.ok >= 2) fimCadastro(true, "Teste confirmado: o rosto foi reconhecido.", { teste: true }); } else t.ok = 0;
   }

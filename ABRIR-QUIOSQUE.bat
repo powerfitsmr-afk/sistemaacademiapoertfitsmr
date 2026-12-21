@@ -41,7 +41,7 @@ set PERFIL=%LocalAppData%\PowerFitnessQuiosque
 
 :abrir
 echo  Abrindo o quiosque no monitor 2...
-%CHROME% --user-data-dir="%PERFIL%" --new-window "%BASE%quiosque.html" --window-position=%POSICAO_X%,0 --window-size=1280,720 --start-fullscreen --use-fake-ui-for-media-stream --autoplay-policy=no-user-gesture-required --no-first-run --no-default-browser-check --disable-session-crashed-bubble --disable-features=WebRtcHideLocalIpsWithMdns --disable-translate
+%CHROME% --user-data-dir="%PERFIL%" --new-window "%BASE%quiosque.html" --window-position=%POSICAO_X%,0 --window-size=1280,720 --start-fullscreen --use-fake-ui-for-media-stream --autoplay-policy=no-user-gesture-required --no-first-run --no-default-browser-check --disable-session-crashed-bubble --disable-features=WebRtcHideLocalIpsWithMdns --disable-translate --ignore-gpu-blocklist --enable-gpu-rasterization --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows
 
 REM Se o Chrome do quiosque for fechado, abre de novo em 5 segundos.
 echo  Quiosque fechado. Reabrindo em 5 segundos... (feche ESTA janela para parar)

@@ -138,3 +138,36 @@ ATENCAO (atualizado): abrir o quiosque na tela e ao ligar o PC
   clicar nela "congela" o programa (aparece "Selecionar" no titulo); aperte Esc para voltar.
 - Para abrir sozinho ao ligar o PC: Windows+R, digite shell:startup, Enter, e coloque
   nessa pasta um ATALHO do INICIAR-COM-O-WINDOWS.bat (botao direito > Criar atalho).
+
+(Atualizado) ABRIR-QUIOSQUE.bat agora abre a recepcao numa aba do Chrome normal e o quiosque
+em outra janela do Chrome, em tela cheia, no monitor 2. O endereco ja vem preenchido na linha BASE.
+Para sair da tela cheia do quiosque, aperte F11. Se o monitor 2 for a ESQUERDA, use POSICAO_X=-1920.
+
+=====================================================================
+MODO AUTOMATICO + FLUIDEZ (leia uma vez)
+=====================================================================
+Preparacao UNICA (so na primeira vez, com o PC ligado):
+ 1) De dois cliques no ABRIR-QUIOSQUE.bat e entre com o usuario do quiosque.
+ 2) No quiosque, aperte a engrenagem > "Conectar catraca" > escolha a COM2 > Conectar.
+    O Chrome guarda essa permissao: nas proximas vezes a catraca conecta sozinha.
+ 3) Copie um ATALHO do INICIAR-COM-O-WINDOWS.bat para a pasta shell:startup.
+Depois disso, ao ligar o PC: o Windows abre o sistema -> espera 20 s -> abre a recepcao
+no monitor 1 e o quiosque no monitor 2, com camera ligada e catraca conectada.
+
+O quiosque se cuida sozinho:
+ - se a catraca ou a camera desconectar, tenta religar a cada 15 segundos;
+ - se o reconhecimento travar por 2 minutos, recarrega a pagina;
+ - recarrega sozinho todo dia por volta das 4h30 (se estiver livre);
+ - se o Chrome do quiosque for fechado, o .bat abre de novo em 5 segundos.
+Se a catraca nao conectar: feche qualquer programa antigo que use a COM2 (Teknew etc.).
+
+Para ficar mais fluido:
+ - o reconhecimento agora trabalha em 2 etapas: so procura o rosto (leve) e so calcula a
+   impressao numerica quando alguem esta perto o bastante; sem ninguem na frente ele
+   descansa. A comparacao com os rostos cadastrados tambem ficou mais leve.
+ - Windows: Painel de Controle > Opcoes de Energia > "Alto desempenho"; suspender = Nunca;
+   desligar o monitor = Nunca (ou bem longo).
+ - Deixe o Chrome com "Usar aceleracao de hardware" ligado (Configuracoes > Sistema).
+ - Use a webcam numa porta USB da traseira do PC, sem hub.
+ - No quiosque, o log (engrenagem) mostra "Desempenho: X ms por quadro". Ate ~250 ms e bom.
+   Se passar de 500 ms, me avise o modelo do PC (processador/placa de video).

@@ -9,9 +9,9 @@
   // ---------- motor de reconhecimento ----------
   PF.carregar = async function (status) {
     if (typeof Human === "undefined") throw new Error("Biblioteca de reconhecimento nao carregou (sem internet?)");
-    human = new Human.Human({
+    const montar = (backend) => new Human.Human({
       modelBasePath: window.HUMAN_MODELS || "https://cdn.jsdelivr.net/npm/@vladmandic/human/models/",
-      backend: window.HUMAN_BACKEND || "webgl",
+      backend,
       cacheSensitivity: 0,
       face: { enabled: true, detector: { rotation: false, maxDetected: 1 }, mesh: { enabled: false }, iris: { enabled: false },
               description: { enabled: true }, emotion: { enabled: false }, antispoof: { enabled: false }, liveness: { enabled: false } },
@@ -19,11 +19,23 @@
       filter: { enabled: true, equalization: false },
     });
     if (status) status("Carregando modelos de reconhecimento…");
-    await human.load();
-    await human.warmup();
+    const preferido = window.HUMAN_BACKEND || "webgl";
+    try {
+      human = montar(preferido);
+      await human.load();
+      await human.warmup();
+    } catch (e) {
+      // placa de video indisponivel: tenta pelo processador (mais lento, mas funciona)
+      if (preferido === "wasm") throw e;
+      human = montar("wasm");
+      await human.load();
+      await human.warmup();
+    }
     return human;
   };
-  PF.detectar = (video) => human.detect(video);
+  // comEmbedding=false: so acha o rosto (rapido). true: tambem calcula a impressao numerica (mais pesado).
+  // (o Human guarda a configuracao passada em detect(), por isso ela e informada sempre)
+  PF.detectar = (video, comEmbedding) => human.detect(video, { face: { description: { enabled: comEmbedding !== false } } });
   PF.motor = () => (human && human.tf ? human.tf.getBackend() : "?");
   PF.modelo = "human-faceres-3";
 
@@ -95,12 +107,33 @@
   };
 
   // ---------- comparacao ----------
+  // Mesma conta do Human (distancia euclidiana -> similaridade 0..1), mas com parada
+  // antecipada: se o rosto ja esta longe demais, nem termina de somar. Fica ~10x mais rapido.
+  const CORTE = 0.45;                                    // abaixo disso a similaridade exata nao importa
+  const SOMA_MAX = Math.pow(20 * (0.8 - 0.6 * CORTE), 2); // soma de quadrados equivalente ao corte
+  function simRapida(a, b) {
+    let soma = 0;
+    const n = a.length;
+    if (!n || n !== b.length) return 0;
+    for (let i = 0; i < n; i++) {
+      const d = a[i] - b[i];
+      soma += d * d;
+      if ((i & 63) === 63 && soma > SOMA_MAX) return 0;
+    }
+    if (soma > SOMA_MAX) return 0;
+    const dist = Math.round(100 * 25 * soma) / 100;
+    if (dist === 0) return 1;
+    const norm = (1 - Math.sqrt(dist) / 100 - 0.2) / 0.6;
+    return Math.round(100 * Math.max(Math.min(norm, 1), 0)) / 100;
+  }
+  PF.simRapida = simRapida;
   // devolve o cliente mais parecido, quanto, e o segundo (de outro cliente)
   PF.achar = function (emb, ignorarCliente) {
+    if (!emb || emb.length < 64) return { cliente_id: null, sim: 0, segundo: 0 };   // sem impressao valida nunca combina com ninguem
     const melhor = new Map();
     for (const e of entradas) {
       if (ignorarCliente && e.cliente_id === ignorarCliente) continue;
-      const s = sim(emb, e.emb);
+      const s = simRapida(emb, e.emb);
       if (s > (melhor.get(e.cliente_id) || 0)) melhor.set(e.cliente_id, s);
     }
     let top = null, segundo = 0;
