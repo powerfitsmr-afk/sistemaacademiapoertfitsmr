@@ -295,3 +295,10 @@ body.cel-aberto{overflow:hidden}
 .cel-dup-fotos figcaption{margin-top:6px;font-size:14px;word-break:break-word}
 .cel-dup-caixa .btn{display:block;width:100%;margin-top:10px}
 #cel-dup-aviso{font-size:14px}
+
+/* equipe */
+.lista.equipe li{cursor:default}
+.lista.equipe li:hover{border-color:var(--borda)}
+.lista.equipe li.inativo{opacity:.6}
+.eq-dir{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+@media (max-width:900px){.lista.equipe li{flex-direction:column;align-items:flex-start}.eq-dir{justify-content:flex-start}}

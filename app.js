@@ -74,6 +74,7 @@
     sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
     if (window.PFRel) PFRel.init({ sb, toast, msgErro });
     if (window.PFDiag) PFDiag.iniciar({ sb });
+    if (window.PFEquipe) PFEquipe.iniciar({ sb, toast, msgErro, pedir });
     if (window.PFCel) PFCel.iniciar({ sb, aviso: (t, erro) => toast(t, !!erro), aoSalvar: () => { enviarQuiosque("sincronizar").catch(() => {}); }, aoFim: (id) => { if (cliente && cliente.id === id) atualizarLinhaRosto(id); if (!$("aba-rostos").hidden) carregarRostos(); } });
     ligarEventos();
     const { data } = await sb.auth.getSession();
@@ -164,6 +165,9 @@
 
   function marcarFormas(boxId, forma) { $(boxId).querySelectorAll("button").forEach((b) => b.classList.toggle("sel", b.dataset.forma === forma)); }
 
+  // dono e recepcao fazem tudo, menos relatorios, painel e equipe
+  const podeGerir = () => papel === "admin" || papel === "recepcao";
+
   function irPara(aba) {
     document.querySelectorAll(".aba").forEach((s) => (s.hidden = s.id !== "aba-" + aba));
     document.querySelectorAll("#abas button").forEach((b) => b.classList.toggle("ativa", b.dataset.aba === aba));
@@ -175,6 +179,7 @@
     if (aba === "despesas") carregarDespesas();
     if (aba === "painel") iniciarPainel();
     if (aba === "relatorios" && window.PFRel) PFRel.abrir();
+    if (aba === "equipe" && window.PFEquipe) PFEquipe.abrir();
   }
 
   // ---------- dados base ----------
@@ -351,7 +356,7 @@
       ...vendas.map((v) => ({ t: v.criado_em, vendaId: v.id, txt: `Venda: ${esc((v.venda_itens || []).map((i) => i.quantidade + "× " + ((i.produtos && i.produtos.nome) || "")).join(", "))} · ${esc(FORMAS[v.forma] || v.forma)}`, v: Number(v.total), sinal: "+" })),
       ...despesas.map((d) => ({ t: d.criado_em, txt: `Despesa: ${esc((d.categorias_despesa && d.categorias_despesa.nome) || "")}${d.descricao ? " — " + esc(d.descricao) : ""}`, v: Number(d.valor), sinal: "−" })),
     ].sort((a, b) => (a.t < b.t ? 1 : -1));
-    $("movimentos").innerHTML = mov.length ? mov.map((m) => `<li><span>${m.t ? fmtHora(m.t) : "—"} · ${m.txt}</span><span class="dir">${m.sinal} ${R(m.v)}${m.vendaId && papel === "admin" ? ` <button class="btn fantasma mini" data-cancelar="${m.vendaId}" style="margin-left:8px">Cancelar</button>` : ""}</span></li>`).join("") : '<li class="muted">Nenhum movimento ainda.</li>';
+    $("movimentos").innerHTML = mov.length ? mov.map((m) => `<li><span>${m.t ? fmtHora(m.t) : "—"} · ${m.txt}</span><span class="dir">${m.sinal} ${R(m.v)}${m.vendaId && podeGerir() ? ` <button class="btn fantasma mini" data-cancelar="${m.vendaId}" style="margin-left:8px">Cancelar</button>` : ""}</span></li>`).join("") : '<li class="muted">Nenhum movimento ainda.</li>';
     if (!$("f-deixar").value) $("f-deixar").value = paraCampo(caixa.troco_inicial);
     atualizarFechamento();
   }
@@ -391,7 +396,7 @@
     const h = hoje();
     $("d-apagar").innerHTML = (ap.data || []).length
       ? ap.data.map((d) => `<li><span>${esc(d.categorias_despesa ? d.categorias_despesa.nome : "")}${d.descricao ? " — " + esc(d.descricao) : ""}<br><small style="${d.vencimento && d.vencimento < h ? "color:#FF9A9A" : ""}">vence ${fmtData(d.vencimento)}</small></span>
-          <span class="dir">${R(d.valor)}${papel === "admin" ? ` <button class="btn primario pequeno" data-pagar="${d.id}" style="margin-left:8px">Paguei</button>` : ""}</span></li>`).join("")
+          <span class="dir">${R(d.valor)}${podeGerir() ? ` <button class="btn primario pequeno" data-pagar="${d.id}" style="margin-left:8px">Paguei</button>` : ""}</span></li>`).join("")
       : '<li class="muted">Nada a pagar.</li>';
     $("d-pagas").innerHTML = (pg.data || []).length
       ? pg.data.map((d) => `<li><span>${fmtData(d.pago_em)} · ${esc(d.categorias_despesa ? d.categorias_despesa.nome : "")}${d.descricao ? " — " + esc(d.descricao) : ""} · ${esc(FORMAS[d.forma] || "")}</span><span class="dir">${R(d.valor)}</span></li>`).join("")
@@ -437,7 +442,7 @@
       $("modal-campos").innerHTML = campos.map((c) => {
         const val = c.valor == null ? "" : c.valor;
         if (c.tipo === "select") return `<label>${esc(c.label)}<select id="m-${c.id}">${c.opcoes.map(([k, t]) => `<option value="${esc(k)}"${String(k) === String(val) ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`;
-        return `<label>${esc(c.label)}<input id="m-${c.id}" type="text" inputmode="${c.tipo === "texto" ? "text" : "decimal"}" value="${esc(val)}" placeholder="${esc(c.dica || "")}" autocomplete="off"></label>`;
+        return `<label>${esc(c.label)}<input id="m-${c.id}" type="${c.tipo === "senha" ? "password" : "text"}" inputmode="${c.tipo === "texto" || c.tipo === "senha" ? "text" : "decimal"}" value="${esc(val)}" placeholder="${esc(c.dica || "")}" autocomplete="${c.tipo === "senha" ? "new-password" : "off"}"></label>`;
       }).join("");
       let fim = false;
       const fechar = (r) => { if (fim) return; fim = true; form.onsubmit = null; $("modal-cancelar").onclick = null; dlg.onclose = null; dlg.close(); resolve(r); };
@@ -448,9 +453,10 @@
         for (const c of campos) {
           const raw = $("m-" + c.id).value;
           if (c.tipo === "select" || c.tipo === "texto") out[c.id] = raw.trim();
+          else if (c.tipo === "senha") out[c.id] = raw;
           else { out[c.id] = raw.trim() === "" ? (c.opcional ? null : NaN) : lerValor(raw); }
           if (c.tipo === "numero" && !c.opcional && Number.isNaN(out[c.id])) { erroModal(`Preencha: ${c.label}`); return; }
-          if (c.tipo === "texto" && c.obrigatorio && !out[c.id]) { erroModal(`Preencha: ${c.label}`); return; }
+          if ((c.tipo === "texto" || c.tipo === "senha") && c.obrigatorio && !out[c.id]) { erroModal(`Preencha: ${c.label}`); return; }
         }
         const e = validar ? validar(out) : ""; if (e) { erroModal(e); return; }
         fechar(out);
@@ -470,14 +476,14 @@
     produtos = data || [];
   }
   function listarProdutos() {
-    const lista = produtos.filter((p) => p.ativo || papel === "admin");
+    const lista = produtos.filter((p) => p.ativo || podeGerir());
     $("p-lista").innerHTML = lista.length ? lista.map((p) => `
       <li>
         <span><b>${esc(p.nome)}</b>${p.ativo ? "" : '<span class="tag">inativo</span>'}${p.estoque <= p.estoque_minimo ? '<span class="tag baixo">estoque baixo</span>' : ""}<br>
-          <small>Venda ${R(p.preco)}${papel === "admin" ? ` · custo ${R(p.custo)}` : ""} · mínimo ${p.estoque_minimo}</small></span>
+          <small>Venda ${R(p.preco)}${podeGerir() ? ` · custo ${R(p.custo)}` : ""} · mínimo ${p.estoque_minimo}</small></span>
         <span class="acoes"><b style="align-self:center;margin-right:8px;font-size:20px">${p.estoque} un.</b>
           <button class="btn primario mini" data-ent="${p.id}">+ Entrada</button>
-          ${papel === "admin" ? `<button class="btn mini" data-contagem="${p.id}">Contagem</button><button class="btn mini" data-edit="${p.id}">Editar</button>` : ""}</span>
+          ${podeGerir() ? `<button class="btn mini" data-contagem="${p.id}">Contagem</button><button class="btn mini" data-edit="${p.id}">Editar</button>` : ""}</span>
       </li>`).join("") : '<li class="muted">Nenhum produto cadastrado ainda.</li>';
   }
   async function acaoProduto(e) {

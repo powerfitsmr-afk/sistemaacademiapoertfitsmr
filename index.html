@@ -37,6 +37,7 @@
       <button data-aba="rostos">Rostos</button>
       <button data-aba="painel" data-admin>Painel</button>
       <button data-aba="relatorios" data-admin>Relatórios</button>
+      <button data-aba="equipe" data-admin>Equipe</button>
     </nav>
     <div class="topo-dir">
       <button id="btn-quiosque" class="btn fantasma pequeno" title="Abrir a tela da catraca (monitor da webcam)">Quiosque</button>
@@ -179,7 +180,7 @@
     <section id="aba-produtos" class="aba" hidden>
       <div class="painel-topo">
         <h2>Produtos e estoque</h2>
-        <button id="btn-novo-prod" class="btn primario" data-admin>+ Novo produto</button>
+        <button id="btn-novo-prod" class="btn primario">+ Novo produto</button>
       </div>
       <div class="cartao"><ul id="p-lista" class="hist"></ul></div>
     </section>
@@ -314,6 +315,12 @@
       </div>
       <div id="rel-corpo"></div>
     </section>
+    <!-- EQUIPE -->
+    <section id="aba-equipe" class="aba" hidden>
+      <div class="painel-topo"><h2>Equipe</h2><button type="button" id="eq-novo" class="btn primario">+ Novo funcionário</button></div>
+      <p class="muted">Cada pessoa entra com o próprio e-mail e senha, e cada pagamento e caixa fica no nome de quem fez. Recepção faz tudo, menos relatórios, painel e esta aba. O login "Quiosque" só abre a tela da catraca. Quem for desativado perde o acesso na hora, e o histórico continua.</p>
+      <ul id="eq-lista" class="lista equipe"></ul>
+    </section>
   </main>
 </div>
 
@@ -384,6 +391,7 @@
 <script src="preview.js"></script>
 <script src="rosto-celular.js"></script>
 <script src="diag-rostos.js"></script>
+<script src="equipe.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
