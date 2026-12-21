@@ -110,3 +110,31 @@ Resultado por mes, Acessos da catraca e Clientes novos.
 - Clique no titulo de uma coluna para ordenar; use "Filtrar" para buscar na lista.
 - "Baixar Excel" baixa a lista (abre direto no Excel); "Imprimir" imprime o relatorio.
 - Entradas e acessos so contam a partir da data de inicio (config inicio_relatorios).
+
+=====================================================================
+CATRACA AO VIVO (previa na tela da recepcao)
+=====================================================================
+Rode antes o v8 (se ainda nao rodou). Nao precisa de SQL novo.
+No canto da tela da recepcao aparece o painel "Catraca ao vivo":
+- video da webcam com um quadro verde no rosto e o aviso de enquadramento
+  (bom, muito longe, muito perto, fora do centro, rosto cortado);
+- o que o cliente esta vendo no quiosque (Reconhecendo..., Bem-vindo...);
+- a ultima passagem em destaque: verde = em dia, amarelo = vence em ate 5 dias ou
+  vencido liberado, vermelho = acesso negado, e as ultimas passagens abaixo;
+- botao "Abrir no balcao" para ir direto ao cliente e receber a mensalidade;
+- sino: liga/desliga o aviso sonoro (toca so para vencido, negado ou nao reconhecido).
+Botoes: "–" recolhe a camera (fica so o aviso da ultima passagem), "×" fecha;
+para abrir de novo use o botao "Catraca ao vivo" no topo.
+O video vai direto do quiosque para a recepcao (mesmo computador/rede), nao e gravado
+e nao passa por servidor. Quiosque e recepcao precisam estar abertos ao mesmo tempo.
+Se o quiosque for aberto pelo ABRIR-QUIOSQUE.bat novo, ja vai com a configuracao certa.
+
+=====================================================================
+ATENCAO (atualizado): abrir o quiosque na tela e ao ligar o PC
+=====================================================================
+- Guarde os dois arquivos .bat numa pasta fixa, por exemplo C:\PowerFitness\
+- ABRIR-QUIOSQUE.bat: dois cliques abrem o quiosque na hora. Edite a linha do ENDERECO
+  (e POSICAO_X se o monitor 2 ficar a esquerda). Nao clique dentro da janela preta:
+  clicar nela "congela" o programa (aparece "Selecionar" no titulo); aperte Esc para voltar.
+- Para abrir sozinho ao ligar o PC: Windows+R, digite shell:startup, Enter, e coloque
+  nessa pasta um ATALHO do INICIAR-COM-O-WINDOWS.bat (botao direito > Criar atalho).

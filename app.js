@@ -95,6 +95,7 @@
     document.querySelectorAll("[data-admin]").forEach((b) => (b.hidden = papel !== "admin"));
     await Promise.all([carregarPlanos(), carregarCategorias(), carregarCaixa()]);
     irPara("balcao");
+    if (window.PFPrev) PFPrev.init({ sb, abrirCliente: abrirClientePorId });
   }
 
   function ligarEventos() {
@@ -220,6 +221,12 @@
         <span class="selo ${esc(c.situacao)}">${rotuloSituacao(c.situacao)}</span>
       </li>`).join("");
     ul.querySelectorAll("li").forEach((li) => li.addEventListener("click", () => abrirCliente(Number(li.dataset.id), data.find((x) => x.id === Number(li.dataset.id)))));
+  }
+  async function abrirClientePorId(id) {
+    const { data, error } = await sb.from("v_clientes_situacao").select("id,nome,cpf,codigo_acesso,vencimento,situacao").eq("id", id).maybeSingle();
+    if (error || !data) { toast("Não foi possível abrir o cliente.", true); return; }
+    irPara("balcao");
+    abrirCliente(id, data);
   }
   const rotuloSituacao = (s) => (s === "em_dia" ? "Em dia" : s === "vencido" ? "Vencido" : "Sem plano");
 

@@ -27,6 +27,7 @@
 
   // ---------- tela ----------
   function mostrar(classe, m1, m2, m3) {
+    enviarTela(classe, m1, m2, m3);
     $("q-faixa").className = "faixa " + classe;
     $("q-m1").textContent = m1 || ""; $("q-m2").textContent = m2 || ""; $("q-m3").textContent = m3 || "";
   }
@@ -114,6 +115,7 @@
     try { stream = await navigator.mediaDevices.getUserMedia({ video: restr, audio: false }); }
     catch (e) { if (id) { localStorage.removeItem("pf-camera"); stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }); } else throw e; }
     video.srcObject = stream; await video.play();
+    if (pcPrev) { const snd = pcPrev.getSenders().find((x) => x.track && x.track.kind === "video"); if (snd) snd.replaceTrack(stream.getVideoTracks()[0]).catch(() => {}); }
     const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput");
     const atual = stream.getVideoTracks()[0].getSettings().deviceId;
     $("q-camera").innerHTML = devs.map((d, i) => `<option value="${d.deviceId}"${d.deviceId === atual ? " selected" : ""}>${d.label || "Câmera " + (i + 1)}</option>`).join("");
@@ -175,6 +177,7 @@
       try {
         if (video && video.videoWidth) {
           const r = await PF.detectar(video);
+          enviarFace(r.face && r.face[0]);
           await quadro(r.face && r.face[0]);
         }
       } catch (e) { log("Erro no laço: " + e.message); await esperar(500); }
@@ -218,18 +221,23 @@
       if (d < 0) aviso = `Mensalidade vencida em ${fmtData(s.vencimento)}`;
       else if (d <= 5) aviso = d === 0 ? "Sua mensalidade vence hoje" : `Sua mensalidade vence em ${d} dia${d === 1 ? "" : "s"}`;
     }
+    const base = { cliente_id: id, nome: s.nome, situacao: vencido ? "vencido" : "em_dia", vencimento: s.vencimento ? String(s.vencimento).slice(0, 10) : null,
+      dias: s.vencimento ? diffDias(hojeStr(), String(s.vencimento).slice(0, 10)) : null, catraca: ind.catraca };
     if (vencido && cfg.bloquear) {
+      evento(Object.assign({ resultado: "negado" }, base));
       logAcesso({ cliente_id: id, resultado: "negado", motivo: "vencido", distancia: Math.round((1 - simv) * 1000) / 1000 });
       resultado("bad", nome, "Procure a recepção", aviso, 4500);
       return;
     }
     const enviado = await liberarCatraca(nome, cfg.bemvindo);
+    evento(Object.assign({ resultado: "liberado" }, base, { catraca: enviado }));
     logAcesso({ cliente_id: id, resultado: "liberado", motivo: vencido ? "vencido" : enviado ? null : "sem_catraca", distancia: Math.round((1 - simv) * 1000) / 1000 });
     resultado(vencido ? "warn" : "ok", `Bem-vindo, ${nome}`, vencido ? "Procure a recepção hoje" : "Bom treino!", aviso || (enviado ? "" : "Catraca desconectada"), 3500);
   }
 
   async function naoReconhecido(r) {
     resultado("warn", "Não reconhecido", "Procure a recepção", "", 3500);
+    evento({ resultado: "nao_reconhecido", cliente_id: null, nome: null });
     if (Date.now() - ultimoNaoRec > 15000) { ultimoNaoRec = Date.now(); logAcesso({ cliente_id: null, resultado: "nao_reconhecido", motivo: null, distancia: r.sim ? Math.round((1 - r.sim) * 1000) / 1000 : null }); }
   }
 
@@ -237,6 +245,7 @@
     const enviado = await liberarCatraca("BEM VINDO", "");
     logAcesso({ cliente_id: null, resultado: "manual", motivo: quem ? "liberado por " + quem : "liberado pela recepcao", distancia: null });
     resultado("ok", "Liberado", "Pela recepção", "", 2500);
+    evento({ resultado: "manual", cliente_id: null, nome: null, catraca: enviado });
     responder({ t: "liberado", ok: enviado });
   }
 
@@ -246,6 +255,56 @@
   function responder(m) {
     const { t, ...dados } = m;
     sb.from("quiosque_msgs").insert({ de: "quiosque", tipo: t, dados }).then(({ error }) => { if (error) log("Não enviou mensagem à recepção: " + error.message); });
+  }
+
+  // ---------- previa para a tela da recepcao ----------
+  // O video vai direto do quiosque para a recepcao (WebRTC, sem passar por servidor
+  // e sem ser gravado). Pelo banco passam so as mensagens de conexao e os avisos de texto.
+  let pcPrev = null, dcPrev = null, prevId = null, ultFace = 0, telaAtual = null;
+  function evento(o) { responder(Object.assign({ t: "evento", ev: Date.now() + "-" + Math.random().toString(36).slice(2, 6), quando: new Date().toISOString() }, o)); }
+  function enviarDC(obj) { if (dcPrev && dcPrev.readyState === "open") { try { dcPrev.send(JSON.stringify(obj)); } catch (e) { /* */ } } }
+  function enviarTela(classe, m1, m2, m3) {
+    const k = [classe, m1, m2, m3].join("|");
+    if (telaAtual && telaAtual.k === k) return;
+    telaAtual = { k, classe, m1, m2, m3 };
+    enviarDC({ t: "tela", classe, m1: m1 || "", m2: m2 || "", m3: m3 || "" });
+  }
+  function enviarFace(f) {
+    const agora = Date.now();
+    if (agora - ultFace < 150 || !dcPrev || dcPrev.readyState !== "open" || !video || !video.videoWidth) return;
+    ultFace = agora;
+    const W = video.videoWidth, H = video.videoHeight;
+    enviarDC({ t: "face", box: f ? [f.box[0] / W, f.box[1] / H, f.box[2] / W, f.box[3] / H] : null, larg: f ? Math.round((f.box[2] / W) * 100) : 0, score: f ? Math.round((f.score || 0) * 100) / 100 : 0, modo });
+  }
+  function fecharPreview() {
+    try { if (dcPrev) dcPrev.close(); } catch (e) { /* */ }
+    try { if (pcPrev) pcPrev.close(); } catch (e) { /* */ }
+    pcPrev = dcPrev = prevId = null;
+  }
+  async function iniciarPreview(id) {
+    fecharPreview();
+    if (!video || !video.srcObject || !window.RTCPeerConnection) { responder({ t: "preview_erro", id, texto: "A câmera do quiosque não está pronta." }); return; }
+    prevId = id;
+    const pc = new RTCPeerConnection({ iceServers: [] });
+    pcPrev = pc;
+    const sender = pc.addTrack(video.srcObject.getVideoTracks()[0], video.srcObject);
+    dcPrev = pc.createDataChannel("pf");
+    dcPrev.onopen = () => { if (telaAtual) enviarDC({ t: "tela", classe: telaAtual.classe, m1: telaAtual.m1 || "", m2: telaAtual.m2 || "", m3: telaAtual.m3 || "" }); };
+    pc.onconnectionstatechange = () => { if (pcPrev === pc && (pc.connectionState === "failed" || pc.connectionState === "closed")) fecharPreview(); };
+    await pc.setLocalDescription(await pc.createOffer());
+    await new Promise((ok) => {
+      if (pc.iceGatheringState === "complete") return ok();
+      const t = setTimeout(ok, 2500);
+      pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") { clearTimeout(t); ok(); } });
+    });
+    try {
+      const p = sender.getParameters(); if (!p.encodings || !p.encodings.length) p.encodings = [{}];
+      p.encodings[0].maxBitrate = 800000; p.encodings[0].scaleResolutionDownBy = Math.max(1, (video.videoWidth || 1280) / 640);
+      await sender.setParameters(p);
+    } catch (e) { /* segue sem limitar */ }
+    if (pcPrev !== pc) return;
+    responder({ t: "rtc_oferta", id, sdp: pc.localDescription.sdp });
+    setTimeout(() => { if (pcPrev === pc && pc.connectionState !== "connected") fecharPreview(); }, 20000);
   }
 
   function iniciarCadastro(cliente, consentimento) {
@@ -328,6 +387,9 @@
     else if (m.t === "cadastrar") { if (modo !== "idle") responder({ t: "cadastro_erro", texto: "O quiosque está ocupado. Tente em instantes." }); else iniciarCadastro(m.cliente, m.consentimento === true); }
     else if (m.t === "cancelar") { if (cadastro || teste) fimCadastro(false, "Cadastro cancelado."); }
     else if (m.t === "liberar") liberarManual(m.quem);
+    else if (m.t === "preview_pedir") { try { await iniciarPreview(m.id); } catch (e) { log("Prévia: " + e.message); fecharPreview(); } }
+    else if (m.t === "rtc_resposta") { if (pcPrev && m.id === prevId) { try { await pcPrev.setRemoteDescription({ type: "answer", sdp: m.sdp }); } catch (e) { log("Prévia: " + e.message); fecharPreview(); } } }
+    else if (m.t === "preview_parar") { if (!m.id || m.id === prevId) fecharPreview(); }
     else if (m.t === "sincronizar") { try { await PF.sincronizar(sb); ind.rostos = PF.clientes(); indicadores(); } catch (e) { /* */ } }
   }
 

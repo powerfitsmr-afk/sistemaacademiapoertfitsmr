@@ -40,6 +40,7 @@
     </nav>
     <div class="topo-dir">
       <button id="btn-quiosque" class="btn fantasma pequeno" title="Abrir a tela da catraca (monitor da webcam)">Quiosque</button>
+      <button id="btn-dock" class="btn fantasma pequeno" title="Mostrar ou esconder a câmera da catraca">Catraca ao vivo</button>
       <button id="btn-liberar" class="btn pequeno" title="Liberar a catraca agora">Liberar catraca</button>
       <span id="pill-caixa" class="pill"></span>
       <span id="quem" class="muted"></span>
@@ -309,6 +310,27 @@
   </main>
 </div>
 
+<aside id="dock" class="dock" hidden>
+  <div class="dock-topo">
+    <b>Catraca ao vivo</b>
+    <span id="dock-estado" class="pill">Conectando…</span>
+    <span class="espaco"></span>
+    <button type="button" id="dock-som" class="dock-b" title="Som">🔔</button>
+    <button type="button" id="dock-min" class="dock-b" title="Recolher">–</button>
+    <button type="button" id="dock-x" class="dock-b" title="Fechar">×</button>
+  </div>
+  <div class="dock-camera">
+    <div id="dock-palco" class="dock-palco">
+      <div class="dock-espelho"><video id="dock-video" autoplay playsinline muted></video><canvas id="dock-canvas"></canvas></div>
+      <div id="dock-sem" class="dock-sem">Conectando…</div>
+    </div>
+    <div id="dock-enq" class="dock-enq">—</div>
+    <div id="dock-tela" class="dock-tela neutro"></div>
+  </div>
+  <div id="dock-ultimo" class="dock-ultimo neutro"></div>
+  <ul id="dock-hist" class="dock-hist"></ul>
+</aside>
+
 <dialog id="modal">
   <form id="modal-form">
     <h3 id="modal-titulo"></h3>
@@ -326,6 +348,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script src="relatorios.js"></script>
+<script src="preview.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
