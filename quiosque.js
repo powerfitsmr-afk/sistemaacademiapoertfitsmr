@@ -21,7 +21,7 @@
   const ultimoPorCliente = {};
   let ultimoNaoRec = 0;
   let cadastro = null, teste = null;
-  const cfg = { limite: 0.6, margem: 0.05, bloquear: false, tempo: 10, bemvindo: "SEJA BEM VINDO", vencido: "PROCURE A RECEPCAO" };
+  const cfg = { limite: 0.6, margem: 0.05, larguraMin: 12, bloquear: false, tempo: 10, bemvindo: "SEJA BEM VINDO", vencido: "PROCURE A RECEPCAO" };
   let ultimaCmd = 0, lendoCmd = false;
   const ind = { rostos: "…", catraca: false, internet: true };
 
@@ -94,6 +94,7 @@
     const m = Object.fromEntries(data.map((d) => [d.chave, d.valor]));
     if (m.limite_similaridade) cfg.limite = Number(m.limite_similaridade);
     if (m.margem_similaridade) cfg.margem = Number(m.margem_similaridade);
+    if (m.largura_minima_rosto) cfg.larguraMin = Math.min(30, Math.max(8, Number(m.largura_minima_rosto) || 12));
     cfg.bloquear = m.bloquear_vencidos === "true";
     if (m.tempo_liberacao_seg) cfg.tempo = Number(m.tempo_liberacao_seg) || 10;
     if (m.msg_bem_vindo) cfg.bemvindo = m.msg_bem_vindo;
@@ -227,7 +228,7 @@
           const completo = modo !== "idle" || (rostoPerto && Date.now() >= bloqueioAte);
           const r = await PF.detectar(video, completo);
           const f = r.face && r.face[0];
-          rostoPerto = !!f && (f.box[2] / video.videoWidth) * 100 >= 14;
+          rostoPerto = !!f && (f.box[2] / video.videoWidth) * 100 >= cfg.larguraMin - 2;
           enviarFace(f);
           await quadro(f);
           const dt = performance.now() - t0;
@@ -255,7 +256,7 @@
   async function quadroReconhecer(f, larg) {
     if (Date.now() < bloqueioAte) return;
     if (!f) { janela = []; naoRec = 0; mostrar("neutro", "Olhe para a câmera", "Aproxime-se da catraca"); return; }
-    if (larg < 16) { janela = []; naoRec = 0; mostrar("neutro", "Aproxime-se um pouco", ""); return; }
+    if (larg < cfg.larguraMin) { janela = []; naoRec = 0; mostrar("neutro", "Aproxime-se um pouco", ""); return; }
     if (!f.embedding || !f.embedding.length) { mostrar("neutro", "Reconhecendo…", ""); return; }   // 2a etapa ainda vai calcular
     if ((f.score || 0) < 0.7) return;
     const r = PF.achar(f.embedding);
