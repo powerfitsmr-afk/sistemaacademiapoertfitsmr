@@ -225,3 +225,12 @@ Depois: aba Equipe > "+ Novo funcionario" > nome, e-mail, senha e funcao.
  - "Desativado" tira o acesso na hora, sem apagar o historico.
  - Cada pessoa deve entrar com o proprio login, assim cada pagamento
    e cada caixa ficam no nome de quem fez.
+
+
+=====================================================================
+INSTALAR COMO APLICATIVO (atalho com icone)
+=====================================================================
+No Chrome (PC): abra o sistema > menu (3 pontinhos) > "Transmitir, salvar e compartilhar"
+  > "Instalar pagina como aplicativo" (ou o icone de instalar na barra de enderecos).
+No celular (Chrome): menu > "Instalar aplicativo" / "Adicionar a tela inicial".
+LOGO: coloque o arquivo logo.png na mesma pasta do index.html. Ele aparece no topo e no login.

@@ -63,6 +63,8 @@
   }
 
   // ---------- inicio ----------
+  if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+
   async function iniciar() {
     if (!window.supabase || !cfg.SUPABASE_URL || /COLE_AQUI/.test(cfg.SUPABASE_URL) || /COLE_AQUI/.test(cfg.SUPABASE_ANON_KEY || "")) {
       $("tela-login").hidden = false;
