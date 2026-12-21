@@ -129,19 +129,19 @@
   PF.simRapida = simRapida;
   // devolve o cliente mais parecido, quanto, e o segundo (de outro cliente)
   PF.achar = function (emb, ignorarCliente) {
-    if (!emb || emb.length < 64) return { cliente_id: null, sim: 0, segundo: 0 };   // sem impressao valida nunca combina com ninguem
+    if (!emb || emb.length < 64) return { cliente_id: null, sim: 0, segundo: 0, segundoId: null };   // sem impressao valida nunca combina com ninguem
     const melhor = new Map();
     for (const e of entradas) {
       if (ignorarCliente && e.cliente_id === ignorarCliente) continue;
       const s = simRapida(emb, e.emb);
       if (s > (melhor.get(e.cliente_id) || 0)) melhor.set(e.cliente_id, s);
     }
-    let top = null, segundo = 0;
+    let top = null, segundo = 0, segundoId = null;
     for (const [cid, s] of melhor) {
-      if (!top || s > top.sim) { if (top) segundo = Math.max(segundo, top.sim); top = { cliente_id: cid, sim: s }; }
-      else if (s > segundo) segundo = s;
+      if (!top || s > top.sim) { if (top) { segundo = top.sim; segundoId = top.cliente_id; } top = { cliente_id: cid, sim: s }; }
+      else if (s > segundo) { segundo = s; segundoId = cid; }
     }
-    return top ? { cliente_id: top.cliente_id, sim: top.sim, segundo } : { cliente_id: null, sim: 0, segundo: 0 };
+    return top ? { cliente_id: top.cliente_id, sim: top.sim, segundo, segundoId } : { cliente_id: null, sim: 0, segundo: 0, segundoId: null };
   };
   PF.reconhecido = (r, limite, margem) => !!(r.cliente_id && r.sim >= limite && r.sim - r.segundo >= margem);
 

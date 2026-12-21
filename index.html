@@ -362,6 +362,20 @@
     <button id="cel-virar" class="btn pequeno" type="button">Virar câmera</button>
     <button id="cel-fechar" class="btn pequeno" type="button">Cancelar</button>
   </div>
+  <div id="cel-dup" class="cel-dup" hidden>
+    <div class="cel-dup-caixa">
+      <h3 id="cel-dup-titulo"></h3>
+      <p class="cel-dup-pct"><b id="cel-dup-pct"></b> de semelhança</p>
+      <div class="cel-dup-fotos">
+        <figure><img id="cel-dup-nova" alt=""><figcaption><small>Agora</small><br><b id="cel-dup-nome-novo"></b></figcaption></figure>
+        <figure><img id="cel-dup-outro" alt="" hidden><div id="cel-dup-semfoto" class="cel-dup-semfoto">sem foto cadastrada</div><figcaption><small>Já cadastrado</small><br><b id="cel-dup-nome"></b></figcaption></figure>
+      </div>
+      <p id="cel-dup-info" class="muted"></p>
+      <p id="cel-dup-aviso"></p>
+      <button id="cel-dup-igual" class="btn" type="button">É a mesma pessoa (cancelar)</button>
+      <button id="cel-dup-dif" class="btn primario" type="button">São pessoas diferentes</button>
+    </div>
+  </div>
   <div id="cel-faixa" class="cel-faixa neutro"><div id="cel-m1" class="m1"></div><div id="cel-m2" class="m2"></div></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>

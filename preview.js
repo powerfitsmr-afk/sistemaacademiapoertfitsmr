@@ -194,6 +194,10 @@
   }
   function classificar(d) {
     if (d.resultado === "negado") return ["bad", "ACESSO NEGADO", "Mensalidade " + situacaoTexto(d)];
+    if (d.resultado === "duvida") {
+      const n = (d.candidatos || []).map((c) => String(c.nome || "?").split(" ").slice(0, 2).join(" ")).slice(0, 2);
+      return ["warn", "DÚVIDA: " + n.join(" ou "), "Rostos parecidos. Confira quem é e use Liberar catraca"];
+    }
     if (d.resultado === "nao_reconhecido") return ["warn", "NÃO RECONHECIDO", "O rosto não bateu com nenhum cliente"];
     if (d.resultado === "manual") return ["neutro", "LIBERADO MANUALMENTE", "Pela recepção"];
     if (d.situacao === "vencido") return ["warn", String(d.nome || "").toUpperCase(), "VENCIDO · mensalidade " + situacaoTexto(d) + " · catraca liberada"];

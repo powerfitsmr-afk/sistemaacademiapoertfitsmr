@@ -27,7 +27,7 @@
       h += `<h4 style="margin:14px 0 6px">Clientes diferentes que mais se parecem</h4><ul class="hist">`;
       h += d.pares.slice(0, 8).map((p) => `<li><span>${esc(nome(p.a))} × ${esc(nome(p.b))}</span><span class="dir"><b>${pct(p.sim)}</b></span></li>`).join("") || '<li class="muted">Nenhum par parecido.</li>';
       h += "</ul>";
-      h += `<h4 style="margin:14px 0 6px">Cadastros fracos (as 5 amostras se parecem pouco entre si)</h4>`;
+      h += `<h4 style="margin:14px 0 6px">Cadastros fracos (as leituras do mesmo rosto se parecem pouco entre si)</h4>`;
       h += fracos.length ? `<ul class="hist">${fracos.slice(0, 10).map((x) => `<li><span>${esc(nome(x.id))}</span><span class="dir">pior par: <b>${pct(x.min)}</b> · refazer</span></li>`).join("")}</ul>` : '<p class="muted">Nenhum. Todos os cadastros estão consistentes.</p>';
       let rec;
       if (maior >= 0.85) rec = `Dois clientes diferentes chegam a ${pct(maior)}: nenhum limite separa os dois. Veja se não é o mesmo cliente cadastrado duas vezes, ou refaça o rosto dos dois com boa luz.`;

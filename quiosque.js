@@ -296,9 +296,14 @@
   }
 
   async function naoReconhecido(r) {
-    resultado("warn", "Não reconhecido", "Procure a recepção", "", 3500);
-    evento({ resultado: "nao_reconhecido", cliente_id: null, nome: null });
-    if (Date.now() - ultimoNaoRec > 15000) { ultimoNaoRec = Date.now(); logAcesso({ cliente_id: null, resultado: "nao_reconhecido", motivo: null, distancia: r.sim ? Math.round((1 - r.sim) * 1000) / 1000 : null }); }
+    // duvida: o rosto combina bem com um cliente, mas outro e quase igual (parentes, gemeos...). Nao libera sozinho.
+    const duvida = r && r.cliente_id && r.sim >= cfg.limite && r.segundoId && r.segundo >= cfg.limite - 0.08;
+    resultado("warn", duvida ? "Confirmando…" : "Não reconhecido", "Procure a recepção", "", 3500);
+    if (duvida) {
+      const a = PF.status(r.cliente_id) || {}, b = PF.status(r.segundoId) || {};
+      evento({ resultado: "duvida", cliente_id: null, nome: null, candidatos: [{ id: r.cliente_id, nome: a.nome, sim: r.sim }, { id: r.segundoId, nome: b.nome, sim: r.segundo }] });
+    } else evento({ resultado: "nao_reconhecido", cliente_id: null, nome: null });
+    if (Date.now() - ultimoNaoRec > 15000) { ultimoNaoRec = Date.now(); logAcesso({ cliente_id: null, resultado: "nao_reconhecido", motivo: duvida ? "duvida" : null, distancia: r.sim ? Math.round((1 - r.sim) * 1000) / 1000 : null }); }
   }
 
   async function liberarManual(quem) {

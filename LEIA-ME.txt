@@ -193,5 +193,12 @@ USO MANUAL (sem abrir sozinho ao ligar o PC) + CADASTRO PELO CELULAR
 4) Cadastrar rosto pelo celular: abra o sistema no Chrome do celular, entre, busque o cliente, toque em
    "Cadastrar rosto", confirme a autorizacao do cliente. A camera TRASEIRA abre sozinha (use "Virar camera" para a frontal).
    A webcam da catraca so faz a leitura: o cadastro do rosto e feito apenas pelo celular.
-   Siga as instrucoes na tela (8 fotos, escolhidas as mais nitidas). Uma foto de frente vira a FOTO DE PERFIL do cliente (precisa ter rodado o arquivo v10 no Supabase). Permita a camera quando o celular pedir.
+   Siga a instrucao na tela (1 foto: o cliente olha de frente e fica parado cerca de 2 segundos). Uma foto de frente vira a FOTO DE PERFIL do cliente (precisa ter rodado o arquivo v10 no Supabase). Permita a camera quando o celular pedir.
    O cliente precisa estar com a internet do celular/wi-fi funcionando (usa o mesmo banco do sistema).
+
+ROSTOS PARECIDOS (parentes, gemeos)
+- Ao cadastrar, se o rosto lembra outro cliente, o celular mostra as duas fotos lado a lado e a porcentagem.
+  "E a mesma pessoa" cancela (use Refazer rosto no cadastro que ja existe e inative o duplicado).
+  "Sao pessoas diferentes" segue com o cadastro (acima de 85% pede uma segunda confirmacao).
+- Na catraca, se dois clientes forem quase iguais, ela NAO libera sozinha: mostra "Confirmando..." e a tela
+  da recepcao (Catraca ao vivo) avisa "DUVIDA: fulano ou beltrano". Confira quem e e use "Liberar catraca".
