@@ -230,6 +230,7 @@
           const f = r.face && r.face[0];
           rostoPerto = !!f && (f.box[2] / video.videoWidth) * 100 >= cfg.larguraMin - 2;
           enviarFace(f);
+          rastrear(f);
           await quadro(f);
           const dt = performance.now() - t0;
           tempos.push(dt); if (tempos.length > 40) tempos.shift();
@@ -243,6 +244,21 @@
       } catch (e) { log("Erro no laço: " + e.message); espera = 500; }
       await esperar(espera);
     }
+  }
+  // quadrado que acompanha o rosto na tela (a imagem e espelhada e cortada para preencher o palco)
+  function rastrear(f) {
+    const el = $("q-rastro"); if (!el) return;
+    const W = video.videoWidth, H = video.videoHeight, palco = el.parentElement;
+    if (!f || !W || !palco) { el.hidden = true; return; }
+    const cw = palco.clientWidth, ch = palco.clientHeight;
+    const esc = Math.max(cw / W, ch / H), x0 = (cw - W * esc) / 2, y0 = (ch - H * esc) / 2;
+    const [bx, by, bw, bh] = f.box, pad = 0.08;
+    const w = bw * esc * (1 + pad * 2), h = bh * esc * (1 + pad * 2);
+    const esq = cw - (x0 + (bx - bw * pad) * esc + w);
+    const topo = y0 + (by - bh * pad) * esc;
+    el.style.left = esq + "px"; el.style.top = topo + "px"; el.style.width = w + "px"; el.style.height = h + "px";
+    el.classList.toggle("longe", (bw / W) * 100 < cfg.larguraMin);
+    el.hidden = false;
   }
   async function quadro(f) {
     const larg = f ? (f.box[2] / video.videoWidth) * 100 : 0;
