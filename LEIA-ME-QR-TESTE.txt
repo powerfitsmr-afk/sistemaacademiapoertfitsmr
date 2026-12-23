@@ -3,7 +3,8 @@ POWER FITNESS - TESTE DO QR CODE DE ACESSO
 
 O que e: uma VERSAO DE TESTE. O cliente tem um QR no celular que muda a cada 30 segundos e so vale
 uma vez. A recepcao le o QR e ve na hora quem e (nome, numero, plano, validade, foto se tiver).
-NESTA FASE NAO LIBERA A CATRACA e NAO mexe no Teknew. So confere e registra.
+A CATRACA so abre se voce ligar o botao "CATRACA" no topo da pagina de leitura (vem desligado).
+Nao mexe no Teknew.
 
 ARQUIVOS DESTE PACOTE (6 arquivos novos, nenhum existente e trocado)
   qr.html, qr.css, qr.js                -> pagina do cliente (celular)
@@ -63,3 +64,10 @@ LIMITES DESTA VERSAO
   - Nao libera a catraca (isso entra depois que o teste for aprovado).
   - Precisa de internet no celular do cliente.
   - Um celular por cliente (ativar de novo troca o celular).
+
+LIBERAR A CATRACA (versao 2)
+  Troque tambem o quiosque.js (vai neste zip). Depois de subir no GitHub, recarregue o quiosque (F5).
+  Na pagina leitor-qr.html, clique no botao "CATRACA: desligada" -> vira "CATRACA: liberando" (verde).
+  Quando o QR for valido, o quiosque (que controla a COM2) abre a catraca e mostra o nome no visor.
+  Cada QR so abre uma vez. O quiosque precisa estar aberto e com "catraca conectada".
+  Se o cliente estiver vencido: abre com aviso "PROCURE A RECEPCAO" (ou nega, se bloquear_vencidos=true).

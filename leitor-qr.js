@@ -126,7 +126,7 @@
     recentes.unshift({ hora: hora(new Date()), nome: c ? c.nome : "QR desconhecido", cls: cls, tag: tx.tag });
     recentes = recentes.slice(0, 10);
     desenharLista();
-    if (d.resultado === "liberado") { qrHoje++; chipHoje(); }
+    if (d.resultado === "liberado") { qrHoje++; chipHoje(); abrirCatraca(d, c); }
 
     clearTimeout(tReset);
     tReset = setTimeout(ocioso, 12000);
@@ -140,6 +140,29 @@
       var t = document.createElement("span"); t.className = "tag " + r.cls; t.textContent = r.tag;
       li.appendChild(h); li.appendChild(n); li.appendChild(t); ul.appendChild(li);
     });
+  }
+  // ---- catraca: so abre se o botao estiver ligado (lembrado neste computador) ----
+  var catracaLigada = false;
+  try { catracaLigada = localStorage.getItem("pf_qr_catraca") === "1"; } catch (e) {}
+  function chipCatraca() {
+    var b = $("chip-catraca"); if (!b) return;
+    b.textContent = catracaLigada ? "CATRACA: liberando" : "CATRACA: desligada (só confere)";
+    b.className = "chip " + (catracaLigada ? "liga" : "teste");
+  }
+  function abrirCatraca(d, c) {
+    if (!catracaLigada || !c) return;
+    sb.from("quiosque_msgs").insert({ de: "app", tipo: "liberar_qr", dados: {
+      nome: c.nome, cliente_id: c.id, vencido: !!d.aviso_vencido, ref: String(c.id) + ":" + Date.now() } })
+      .then(function (r) { if (r.error) $("r-sub").textContent += " (catraca não recebeu: " + r.error.message + ")"; });
+  }
+  function ligarChipCatraca() {
+    var b = $("chip-catraca"); if (!b) return;
+    b.addEventListener("click", function () {
+      catracaLigada = !catracaLigada;
+      try { localStorage.setItem("pf_qr_catraca", catracaLigada ? "1" : "0"); } catch (e) {}
+      chipCatraca();
+    });
+    chipCatraca();
   }
   function chipHoje() { $("chip-hoje").textContent = "QR hoje: " + qrHoje; }
   async function carregarHoje() {
@@ -329,6 +352,7 @@
     $("busca").addEventListener("input", function () { clearTimeout(tBusca); tBusca = setTimeout(buscar, 250); });
     $("camera").addEventListener("change", function () { abrirCamera($("camera").value); });
     ligarTeclado();
+    ligarChipCatraca();
     var s = await sb.auth.getSession();
     if (s.data && s.data.session) abrirApp(); else $("login").hidden = false;
   }

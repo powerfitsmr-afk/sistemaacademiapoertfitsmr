@@ -73,3 +73,6 @@ dt{color:#8FA396}dd{margin:0;font-weight:600}
 .at-qr{width:150px;height:150px;background:#fff;border-radius:12px;padding:8px}
 .at-qr svg{width:100%;height:100%;display:block}
 .peq{font-size:13px;color:#9FB3A6;line-height:1.45;margin:6px 0 0}
+
+button.chip{border:0;cursor:pointer;font:inherit}
+.chip.liga{background:#0E3B24;color:#34D17F}

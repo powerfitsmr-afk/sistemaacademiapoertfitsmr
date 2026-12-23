@@ -331,6 +331,18 @@
     responder({ t: "liberado", ok: enviado });
   }
 
+  // QR lido na recepcao: o acesso ja foi conferido e gravado pelo banco, aqui so abre a catraca
+  let ultimoQr = "";
+  async function liberarQr(m) {
+    const chave = String(m.ref || "");
+    if (chave && chave === ultimoQr) return; ultimoQr = chave;          // nao abre duas vezes pelo mesmo QR
+    const nome = String(m.nome || "BEM VINDO");
+    const enviado = await liberarCatraca(nome, m.vencido ? cfg.vencido : cfg.bemvindo);
+    resultado(m.vencido ? "warn" : "ok", "Bem-vindo, " + nome.split(" ")[0], m.vencido ? "Procure a recepção hoje" : "Bom treino!", enviado ? "" : "Catraca desconectada", 3500);
+    evento({ resultado: "liberado", cliente_id: m.cliente_id || null, nome, catraca: enviado });
+    responder({ t: "liberado", ok: enviado });
+  }
+
   // ---------- cadastro de rosto ----------
   const AMOSTRAS = 5;
   const INSTR = ["Olhe de frente", "Olhe de frente", "Vire um pouco o rosto para a esquerda", "Vire um pouco o rosto para a direita", "Olhe de frente de novo"];
@@ -469,6 +481,7 @@
     else if (m.t === "cadastrar") { responder({ t: "cadastro_erro", texto: "O cadastro do rosto agora é feito só pelo celular." }); }
     else if (m.t === "cancelar") { if (cadastro || teste) fimCadastro(false, "Cadastro cancelado."); }
     else if (m.t === "liberar") liberarManual(m.quem);
+    else if (m.t === "liberar_qr") liberarQr(m);
     else if (m.t === "preview_pedir") { try { await iniciarPreview(m.id); } catch (e) { log("Prévia: " + e.message); fecharPreview(); } }
     else if (m.t === "rtc_resposta") { if (pcPrev && m.id === prevId) { try { await pcPrev.setRemoteDescription({ type: "answer", sdp: m.sdp }); } catch (e) { log("Prévia: " + e.message); fecharPreview(); } } }
     else if (m.t === "preview_parar") { if (!m.id || m.id === prevId) fecharPreview(); }
