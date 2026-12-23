@@ -1,0 +1,65 @@
+POWER FITNESS - TESTE DO QR CODE DE ACESSO
+==========================================
+
+O que e: uma VERSAO DE TESTE. O cliente tem um QR no celular que muda a cada 30 segundos e so vale
+uma vez. A recepcao le o QR e ve na hora quem e (nome, numero, plano, validade, foto se tiver).
+NESTA FASE NAO LIBERA A CATRACA e NAO mexe no Teknew. So confere e registra.
+
+ARQUIVOS DESTE PACOTE (6 arquivos novos, nenhum existente e trocado)
+  qr.html, qr.css, qr.js                -> pagina do cliente (celular)
+  leitor-qr.html, leitor-qr.css, leitor-qr.js -> pagina de leitura da recepcao
+  (NAO tem config.js: o seu continua como esta)
+Fora do pacote: academia_schema_v14_qr.sql (o banco).
+
+PASSO A PASSO
+1) BANCO (uma vez)
+   - Supabase do projeto NOVO > SQL Editor > New query.
+   - Cole o conteudo de academia_schema_v14_qr.sql e clique em Run.
+   - Tem que aparecer "Success". (Ele precisa dos arquivos v1 a v13 ja rodados.)
+
+2) PAGINAS
+   - No GitHub (repositorio power-fitness): Add file > Upload files > solte os 6 arquivos > Commit.
+   - Nao suba config.js. A Vercel publica sozinha em 1 a 2 minutos.
+   - Enderecos:
+       Recepcao: https://sistemaacademiapoertfitsmr.vercel.app/leitor-qr.html
+       Cliente:  https://sistemaacademiapoertfitsmr.vercel.app/qr.html
+
+3) TESTE (3 a 5 pessoas da equipe, cada uma cadastrada como cliente)
+   a) Na recepcao: abra leitor-qr.html, entre com o usuario da recepcao.
+      Clique em "Ativar app de um cliente", procure o nome e escolha.
+      Aparece um codigo de 6 numeros (vale 15 min) e um QR de ativacao.
+   b) No celular da pessoa: aponte a camera para o QR de ativacao (ou abra qr.html e digite o codigo).
+      Aparece "Ola, <nome>", a situacao da mensalidade e o QR girando.
+      Dica: no Chrome do Android/iPhone, "Adicionar a tela inicial" cria um icone.
+   c) Leitura: com um LEITOR USB DE QR (modo teclado) ou com a CAMERA de um notebook/celular
+      abrindo leitor-qr.html. A recepcao mostra LIBERADO / NEGADO e os dados.
+      OBS.: a camera do PC da recepcao ja esta ocupada pelo quiosque de rostos. Para o teste use
+      um notebook/celular com leitor-qr.html, ou compre o leitor USB (veja abaixo).
+
+4) O QUE CONFERIR
+   [ ] Tempo do QR ate a resposta: menos de 2 segundos
+   [ ] Tirar print do QR e ler o print depois: tem que dar CODIGO EXPIRADO ou JA USADO
+   [ ] Passar duas vezes seguidas: ENTRADA REPETIDA (dentro de 2 minutos)
+   [ ] Cliente vencido: aparece o aviso (ou NEGADO, se ligar o bloqueio, veja abaixo)
+   [ ] Celular sem internet: o QR some e avisa "Sem conexao"
+   [ ] Trocar de celular: gerar novo codigo na recepcao; o celular antigo para de funcionar
+   [ ] Cada leitura aparece em "Passagens recentes" e na tabela acessos (motivo comeca com "QR:")
+
+AJUSTES (no SQL Editor, se quiser)
+  Bloquear vencidos (negar a entrada):
+    update public.config set valor='true' where chave='bloquear_vencidos';
+  Tempo de "ja entrou" (minutos):
+    update public.config set valor='2' where chave='qr_antipassback_min';
+
+LEITOR USB (para quando passar do teste)
+  Compre um leitor de QR 2D com saida "teclado" (USB HID) que leia tela de celular.
+  Ele digita o codigo e aperta Enter sozinho: funciona nesta mesma pagina, sem configurar nada.
+
+PRIVACIDADE
+  O QR nao contem dado pessoal: e um codigo aleatorio de uso unico. A recepcao ve nome, numero,
+  plano, validade e foto (se o cliente tiver foto cadastrada). Nada de biometria nesta pagina.
+
+LIMITES DESTA VERSAO
+  - Nao libera a catraca (isso entra depois que o teste for aprovado).
+  - Precisa de internet no celular do cliente.
+  - Um celular por cliente (ativar de novo troca o celular).

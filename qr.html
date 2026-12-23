@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F3F5F1">
+<meta name="robots" content="noindex">
+<title>Power Fitness - Meu QR de acesso</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="qr.css">
+</head>
+<body>
+<div class="app">
+  <header class="topo">
+    <div class="marca"><span class="quadrado" aria-hidden="true"></span>POWER FITNESS</div>
+    <div id="avatar" class="avatar" aria-hidden="true" hidden></div>
+  </header>
+
+  <!-- 1) Ativar o celular -->
+  <section id="tela-ativar" hidden>
+    <h1>Ativar meu QR</h1>
+    <p class="sub">Peça na recepção o <b>código de ativação</b> e digite abaixo. Você só precisa fazer isso uma vez neste celular.</p>
+    <form id="form-ativar" class="cartao" autocomplete="off">
+      <label for="codigo">Código de 6 números</label>
+      <input id="codigo" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="000000" autocomplete="one-time-code" required>
+      <button id="btn-ativar" class="botao" type="submit">Ativar</button>
+      <p id="erro-ativar" class="erro" role="alert" hidden></p>
+    </form>
+    <p class="nota">O código vale por 15 minutos. Se passar, peça outro.</p>
+  </section>
+
+  <!-- 2) QR -->
+  <section id="tela-qr" hidden>
+    <h1 id="ola">Olá</h1>
+    <div id="pilula" class="pilula"><span class="bolinha" aria-hidden="true"></span><span id="pilula-txt">…</span></div>
+
+    <div class="cartao escuro">
+      <div class="cartao-topo">
+        <span class="rotulo">QR DE ACESSO</span>
+        <span id="vivo" class="vivo"><span class="bolinha" aria-hidden="true"></span><span id="vivo-txt">Ao vivo</span></span>
+      </div>
+      <div class="qr-caixa" id="qr-caixa">
+        <div id="qr" role="img" aria-label="QR Code de acesso. Muda a cada 30 segundos."></div>
+        <div id="qr-off" class="qr-off" hidden>
+          <b>Sem conexão</b>
+          <span>Conecte-se à internet para mostrar o QR.</span>
+        </div>
+      </div>
+      <div class="linha-info">
+        <div><div class="peq">Renova em</div><div id="seg" class="grande">30 s</div></div>
+        <div class="dir"><div class="peq">Código</div><div id="cod" class="verde">----</div></div>
+      </div>
+      <div class="barra"><div id="barra" class="barra-in"></div></div>
+      <p class="nota claro">Aproxime o QR do leitor na entrada. Print não funciona: o código muda a cada 30 segundos e só vale uma vez.</p>
+    </div>
+    <p class="nota centro">Dica: aumente o brilho da tela ao passar no leitor.</p>
+    <button id="sair" class="link" type="button">Trocar de celular / sair</button>
+  </section>
+
+  <section id="tela-config" hidden>
+    <h1>Falta configurar</h1>
+    <p class="sub">O arquivo <b>config.js</b> ainda não foi preenchido com os dados do Supabase.</p>
+  </section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="config.js"></script>
+<script src="qr.js"></script>
+</body>
+</html>

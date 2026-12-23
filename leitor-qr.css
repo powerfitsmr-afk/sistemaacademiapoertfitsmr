@@ -1,0 +1,75 @@
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0A0F0C;color:#EAF2EC;font-family:Inter,system-ui,sans-serif}
+[hidden]{display:none!important}
+.muted{color:#8FA396;font-size:14px}
+.marca{display:flex;align-items:center;gap:8px;font:700 14px "Space Grotesk",sans-serif;letter-spacing:.12em}
+.marca small{font:500 12px Inter,sans-serif;letter-spacing:0;color:#8FA396;margin-left:6px}
+.quadrado{display:block;width:12px;height:12px;border-radius:3px;background:#22E36B}
+.btn{appearance:none;border:1px solid #2A3A30;background:#16211A;color:#EAF2EC;border-radius:12px;padding:12px 18px;font:600 15px Inter,sans-serif;cursor:pointer}
+.btn:hover{border-color:#22E36B}
+.btn.verde{background:#22E36B;color:#04170B;border-color:#22E36B}
+.btn.pequeno{padding:8px 12px;font-size:13px;border-radius:10px}
+.btn.fantasma{background:transparent}
+.erro{color:#FF8A84;font-weight:600;margin:6px 0 0}
+
+.tela-login{height:100%;display:flex;align-items:center;justify-content:center;padding:20px}
+.login-card{width:min(380px,100%);background:#111A14;border:1px solid #1E2B22;border-radius:20px;padding:24px;display:flex;flex-direction:column;gap:12px}
+label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:#8FA396;font-weight:600}
+input,select{background:#0A0F0C;border:1px solid #2A3A30;border-radius:10px;padding:11px 12px;color:#EAF2EC;font:500 15px Inter,sans-serif;width:100%}
+input:focus,select:focus{outline:none;border-color:#22E36B}
+
+#app{height:100%;display:flex;flex-direction:column}
+.barra-topo{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 20px;border-bottom:1px solid #1E2B22;background:#0D140F}
+.chips{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chip{padding:6px 11px;border-radius:999px;background:#16211A;color:#9FB3A6;font-size:12px;font-weight:600}
+.chip.teste{background:#3A2E08;color:#F5B301}
+.chip.ok{background:#0F3A20;color:#22E36B}
+.chip.ruim{background:#3A1414;color:#FF9A9A}
+
+.grade{flex:1;min-height:0;display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:20px;padding:20px}
+@media (max-width:820px){.grade{grid-template-columns:1fr;overflow:auto}}
+.coluna-leitura{display:flex;flex-direction:column;gap:12px;min-height:0}
+.video-caixa{position:relative;background:#000;border-radius:18px;overflow:hidden;aspect-ratio:4/3;border:1px solid #1E2B22}
+.video-caixa video{width:100%;height:100%;object-fit:cover}
+.mira{position:absolute;inset:18%;border:3px solid #22E36B88;border-radius:18px;pointer-events:none}
+.video-aviso{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;background:#000c;color:#EAF2EC;font-size:14px}
+.controles{display:grid;gap:10px}
+.dica{margin:0;color:#8FA396;font-size:12.5px;line-height:1.45}
+
+.coluna-resultado{display:flex;flex-direction:column;gap:14px;min-height:0}
+.faixa{border-radius:18px;padding:22px 26px;transition:background .15s}
+.faixa .r1{font:800 clamp(34px,5vw,64px)/1.05 "Barlow Condensed",sans-serif;letter-spacing:.03em;text-transform:uppercase}
+.faixa .r2{font:600 clamp(16px,1.8vw,24px) Inter,sans-serif;margin-top:6px;opacity:.95}
+.faixa.neutro{background:#111A14;border:1px solid #1E2B22;color:#9FB3A6}
+.faixa.ok{background:#0D7A35;color:#fff}
+.faixa.warn{background:#A37A00;color:#fff}
+.faixa.bad{background:#9B1C1C;color:#fff}
+.ficha{display:flex;gap:20px;background:#111A14;border:1px solid #1E2B22;border-radius:18px;padding:20px;align-items:flex-start}
+.foto{flex:none;width:150px;height:190px;border-radius:14px;background:#16211A;border:1px solid #2A3A30;display:flex;align-items:center;justify-content:center;font:700 44px "Space Grotesk",sans-serif;color:#22E36B;overflow:hidden}
+.foto img{width:100%;height:100%;object-fit:cover}
+.dados{min-width:0;flex:1}
+.dados h2{margin:0 0 10px;font:700 clamp(24px,3vw,38px)/1.1 "Space Grotesk",sans-serif;overflow-wrap:anywhere}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 18px;margin:0;font-size:15px}
+dt{color:#8FA396}dd{margin:0;font-weight:600}
+.recentes{flex:1;min-height:0;background:#111A14;border:1px solid #1E2B22;border-radius:18px;padding:14px 18px;overflow:auto}
+.recentes h3{margin:0 0 8px;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:#8FA396}
+#lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+#lista li{display:flex;align-items:center;gap:12px;font-size:14px;padding:6px 0;border-bottom:1px solid #1A261E}
+#lista .hora{color:#8FA396;width:52px;font-variant-numeric:tabular-nums}
+#lista .nome{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lista .tag{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px}
+.tag.ok{background:#0F3A20;color:#22E36B}.tag.warn{background:#3A2E08;color:#F5B301}.tag.bad{background:#3A1414;color:#FF9A9A}
+
+.modal{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.modal-card{position:relative;width:min(560px,100%);max-height:94vh;overflow:auto;background:#111A14;border:1px solid #22E36B;border-radius:20px;padding:24px}
+.modal-card h2{margin:0 0 14px;font:700 22px "Space Grotesk",sans-serif}
+.fechar{position:absolute;top:10px;right:14px;background:none;border:0;color:#8FA396;font-size:30px;cursor:pointer}
+.resultados{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.resultados button{width:100%;text-align:left;background:#16211A;border:1px solid #2A3A30;color:#EAF2EC;border-radius:10px;padding:10px 12px;font:600 15px Inter,sans-serif;cursor:pointer}
+.resultados button:hover{border-color:#22E36B}
+.resultados small{color:#8FA396;font-weight:500;margin-left:8px}
+.codigo-grande{font:700 64px "Space Grotesk",sans-serif;letter-spacing:.22em;text-align:center;color:#22E36B;margin:8px 0}
+.duas{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center;margin:8px 0 14px}
+.at-qr{width:150px;height:150px;background:#fff;border-radius:12px;padding:8px}
+.at-qr svg{width:100%;height:100%;display:block}
+.peq{font-size:13px;color:#9FB3A6;line-height:1.45;margin:6px 0 0}

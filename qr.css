@@ -1,0 +1,44 @@
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#F3F5F1;color:#101713;font-family:Inter,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+.app{max-width:430px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 20px max(28px,env(safe-area-inset-bottom))}
+.topo{display:flex;align-items:center;justify-content:space-between;height:48px;margin-bottom:10px}
+.marca{display:flex;align-items:center;gap:8px;font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:14px;letter-spacing:.12em}
+.quadrado{display:block;width:12px;height:12px;border-radius:3px;background:#22E36B}
+.avatar{width:44px;height:44px;border-radius:22px;background:#101713;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:15px}
+h1{margin:6px 0 0;font-family:"Space Grotesk",sans-serif;font-size:28px;line-height:1.15;font-weight:700}
+.sub{margin:10px 0 18px;color:#46564B;font-size:15px;line-height:1.5}
+.nota{margin:12px 2px 0;color:#55645A;font-size:13px;line-height:1.45}
+.nota.claro{color:#B7C7BC;margin:0}
+.nota.centro{text-align:center}
+.pilula{margin:10px 0 18px;display:inline-flex;align-items:center;gap:8px;background:#DDF5E5;color:#0B5E2C;border-radius:999px;padding:7px 13px;font-size:13px;font-weight:600}
+.pilula .bolinha{display:block;width:8px;height:8px;border-radius:4px;background:#0F7A3A}
+.pilula.aviso{background:#FFF1CC;color:#7A5300}.pilula.aviso .bolinha{background:#C98A00}
+.pilula.ruim{background:#FFE0DE;color:#8E1F1A}.pilula.ruim .bolinha{background:#D13B33}
+.cartao{background:#fff;border-radius:24px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.cartao label{font-size:13px;font-weight:600;color:#46564B}
+#codigo{font:700 34px "Space Grotesk",sans-serif;letter-spacing:.35em;text-align:center;padding:14px 8px;border:2px solid #D5DCD3;border-radius:16px;background:#F8FAF7;color:#101713;width:100%}
+#codigo:focus{outline:none;border-color:#0F7A3A}
+.botao{appearance:none;border:0;border-radius:16px;background:#101713;color:#fff;font:700 16px Inter,sans-serif;padding:16px;min-height:52px;cursor:pointer}
+.botao:disabled{opacity:.5}
+.erro{margin:0;color:#B3261E;font-size:14px;font-weight:600}
+.cartao.escuro{background:#101713;color:#fff;border-radius:28px;gap:14px}
+.cartao-topo{display:flex;align-items:center;justify-content:space-between}
+.rotulo{font-size:11px;font-weight:600;letter-spacing:.14em;color:#9FB3A6}
+.vivo{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#22E36B}
+.vivo .bolinha{display:block;width:8px;height:8px;border-radius:4px;background:#22E36B;animation:pulsa 1.6s infinite}
+.vivo.parado{color:#F5B301}.vivo.parado .bolinha{background:#F5B301;animation:none}
+@keyframes pulsa{50%{opacity:.35}}
+.qr-caixa{position:relative;align-self:center;background:#fff;border-radius:20px;padding:14px;width:min(100%,262px);aspect-ratio:1/1}
+#qr{width:100%;height:100%}
+#qr svg{display:block;width:100%;height:100%}
+.qr-off{position:absolute;inset:0;border-radius:20px;background:#101713ee;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:20px;color:#fff}
+.qr-off b{font-size:17px}.qr-off span{font-size:13px;color:#B7C7BC}
+.linha-info{display:flex;align-items:flex-end;justify-content:space-between}
+.peq{font-size:12px;color:#9FB3A6}
+.grande{font-family:"Space Grotesk",sans-serif;font-size:24px;font-weight:700;line-height:1.1}
+.dir{text-align:right}
+.verde{font-family:"Space Grotesk",sans-serif;font-size:20px;font-weight:700;letter-spacing:.12em;color:#22E36B;line-height:1.2}
+.barra{height:6px;border-radius:3px;background:#2A3A30}
+.barra-in{height:6px;border-radius:3px;background:#22E36B;width:100%;transition:width .25s linear}
+.link{display:block;margin:16px auto 0;background:none;border:0;color:#55645A;font:600 13px Inter,sans-serif;text-decoration:underline;cursor:pointer;padding:10px}
+[hidden]{display:none!important}

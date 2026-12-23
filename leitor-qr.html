@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Power Fitness - Leitor de QR (teste)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="leitor-qr.css">
+</head>
+<body>
+
+<section id="login" class="tela-login" hidden>
+  <form id="form-login" class="login-card">
+    <div class="marca"><span class="quadrado"></span>POWER FITNESS</div>
+    <p class="muted">Entre com o usuário da recepção</p>
+    <label>E-mail<input id="email" type="email" required autocomplete="username"></label>
+    <label>Senha<input id="senha" type="password" required autocomplete="current-password"></label>
+    <button class="btn verde" type="submit">Entrar</button>
+    <p id="login-erro" class="erro" hidden></p>
+  </form>
+</section>
+
+<main id="app" hidden>
+  <header class="barra-topo">
+    <div class="marca"><span class="quadrado"></span>POWER FITNESS <small>Leitor de QR</small></div>
+    <div class="chips">
+      <span class="chip teste" title="Nesta fase o leitor só confere e mostra. A catraca não é liberada.">MODO TESTE: não libera a catraca</span>
+      <span id="chip-leitor" class="chip">Leitor: câmera</span>
+      <span id="chip-hoje" class="chip">QR hoje: 0</span>
+      <button id="btn-ativar-cliente" class="btn pequeno">Ativar app de um cliente</button>
+      <button id="btn-sair" class="btn pequeno fantasma">Sair</button>
+    </div>
+  </header>
+
+  <div class="grade">
+    <section class="coluna-leitura">
+      <div class="video-caixa">
+        <video id="video" playsinline muted></video>
+        <canvas id="canvas" hidden></canvas>
+        <div class="mira" aria-hidden="true"></div>
+        <div id="video-aviso" class="video-aviso" hidden></div>
+      </div>
+      <div class="controles">
+        <label>Câmera <select id="camera"></select></label>
+        <label>Código (leitor USB ou colar)
+          <input id="manual" placeholder="Aponte o leitor ou cole o código aqui" autocomplete="off" spellcheck="false">
+        </label>
+      </div>
+      <p class="dica">Leitor USB: é só passar o QR do celular no leitor; ele digita o código sozinho. Câmera: aproxime o QR do celular dela.</p>
+    </section>
+
+    <section class="coluna-resultado">
+      <div id="faixa" class="faixa neutro">
+        <div id="r-titulo" class="r1">Aguardando leitura</div>
+        <div id="r-sub" class="r2">Aproxime o QR do cliente</div>
+      </div>
+      <div class="ficha">
+        <div id="foto" class="foto" aria-hidden="true">?</div>
+        <div class="dados">
+          <h2 id="c-nome">—</h2>
+          <dl>
+            <dt>Nº</dt><dd id="c-cod">—</dd>
+            <dt>Plano</dt><dd id="c-plano">—</dd>
+            <dt>Validade</dt><dd id="c-venc">—</dd>
+            <dt>Entrada anterior</dt><dd id="c-ult">—</dd>
+            <dt>Treinos no mês</dt><dd id="c-trein">—</dd>
+          </dl>
+        </div>
+      </div>
+      <div class="recentes">
+        <h3>Passagens recentes</h3>
+        <ul id="lista"></ul>
+      </div>
+    </section>
+  </div>
+</main>
+
+<!-- Ativar o app de um cliente -->
+<div id="modal" class="modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-tit">
+    <button id="modal-fechar" class="fechar" aria-label="Fechar">×</button>
+    <h2 id="modal-tit">Ativar o QR no celular do cliente</h2>
+    <div id="passo-busca">
+      <label>Nome ou número do cliente
+        <input id="busca" placeholder="Digite e escolha na lista" autocomplete="off">
+      </label>
+      <ul id="resultados" class="resultados"></ul>
+      <p id="busca-msg" class="muted"></p>
+    </div>
+    <div id="passo-codigo" hidden>
+      <p class="muted">Cliente: <b id="at-nome"></b></p>
+      <div class="codigo-grande" id="at-codigo">------</div>
+      <p class="muted">Vale por <b id="at-tempo">15:00</b>. O cliente pode:</p>
+      <div class="duas">
+        <div>
+          <div id="at-qr" class="at-qr"></div>
+          <p class="peq">1) Apontar a câmera do celular para este QR</p>
+        </div>
+        <div>
+          <p class="peq">2) Ou abrir no celular:<br><b id="at-url"></b><br>e digitar o código acima.</p>
+        </div>
+      </div>
+      <button id="at-outro" class="btn pequeno fantasma">Outro cliente</button>
+    </div>
+    <p id="modal-erro" class="erro" hidden></p>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="config.js"></script>
+<script src="leitor-qr.js"></script>
+</body>
+</html>
